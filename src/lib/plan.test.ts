@@ -50,7 +50,7 @@ for (const durationMin of [30, 45, 60] as const) {
   for (const equipment of [[], ['halteres'], ['halteres', 'banco'], ['halteres', 'banco', 'elastico', 'barra'], ['elastico']] as Settings['equipment'][]) {
     for (const footSide of ['ambos', 'esquerdo'] as const) {
       for (const fasciitis of [true, false]) {
-        for (const focus of ['completo', 'bracos'] as const) combos.push(settings({ durationMin, equipment, footSide, fasciitis, focus }));
+        for (const focus of ['completo', 'bracos', 'prf'] as const) combos.push(settings({ durationMin, equipment, footSide, fasciitis, focus }));
       }
     }
   }
@@ -66,7 +66,7 @@ describe('montagem do treino', () => {
         const phases = phasesOf(plan);
         expect(phases[0].phase).toBe('aquecimento');
         expect(phases[0].seconds).toBe(warmupSec(s.durationMin, s.focus));
-        expect(plan.items[0].exerciseId).toBe('aq-trote');
+        expect(plan.items[0].exerciseId).toBe(s.focus === 'prf' ? 'prf-trote' : 'aq-trote');
         expect(plan.items[0].seconds).toBeGreaterThanOrEqual(60);
         sessions = [...sessions, done(plan, day)];
       }
@@ -94,7 +94,8 @@ describe('montagem do treino', () => {
       // Vários treinos seguidos, para cobrir a variação dos exercícios.
       for (let day = 1; day <= 6; day++) {
         const plan = buildPlan(s, sessions);
-        expect(plan.totalSec).toBeLessThanOrEqual(s.durationMin * 60);
+        // O treino da PRF tem duração fixa (cerca de 55 min), sempre dentro de 1 hora.
+        expect(plan.totalSec).toBeLessThanOrEqual((s.focus === 'prf' ? 60 : s.durationMin) * 60);
         expect(plan.totalSec).toBeLessThanOrEqual(SESSION_LIMIT_SEC);
         expect(plan.items.reduce((t, i) => t + i.estSec, 0)).toBe(plan.totalSec);
         sessions = [...sessions, done(plan, day)];
@@ -474,5 +475,95 @@ describe('treino só braços', () => {
     const old = { ...settings(), focus: undefined };
     expect(buildPlan(old, []).focus).toBe('completo');
     expect(phasesOf(buildPlan(old, [])).map((p) => p.phase)).toContain('fascite');
+  });
+});
+
+describe('treino da prova da PRF', () => {
+  const prf = (changes: Partial<Settings> = {}) => settings({ focus: 'prf', equipment: ['halteres', 'banco'], ...changes });
+  const ids = (p: Plan, phase?: string) => p.items.filter((i) => !phase || i.phase === phase).map((i) => i.exerciseId);
+
+  it('segue o treino pedido: aquecimento de 8 min, testes em ordem e volta à calma de 5 min', () => {
+    for (const durationMin of [30, 45, 60] as const) {
+      const plan = buildPlan(prf({ durationMin, fasciitis: true }), []);
+      const phases = phasesOf(plan);
+      expect(plan.focus).toBe('prf');
+      expect(phases.map((p) => p.phase)).toEqual(['aquecimento', 'prf', 'alongamento']);
+      expect(ids(plan, 'aquecimento')).toEqual(['prf-trote', 'prf-mobilidade']);
+      expect(phases[0].seconds).toBe(8 * 60);
+      expect(warmupSec(durationMin, 'prf')).toBe(8 * 60);
+      expect(ids(plan, 'prf')).toEqual(['prf-barra', 'prf-shuttle', 'prf-impulsao', 'prf-agachamento-salto', 'prf-abdominal', 'prf-corrida-12']);
+      expect(ids(plan, 'alongamento')).toEqual(['prf-caminhada', 'prf-alongamento']);
+      expect(phases[2].seconds).toBe(5 * 60);
+      // Sem fascite nem braços, e a duração escolhida não muda o treino.
+      expect(plan.totalSec).toBe(buildPlan(prf({ durationMin: 60 }), []).totalSec);
+      expect(plan.totalSec).toBeGreaterThan(50 * 60);
+      expect(plan.totalSec).toBeLessThanOrEqual(60 * 60);
+    }
+  });
+
+  it('índices femininos trocam as flexões na barra pela suspensão', () => {
+    const fem = buildPlan(prf({ prfGroup: 'fem' }), []);
+    expect(ids(fem, 'prf')[0]).toBe('prf-suspensao');
+    expect(ids(fem)).not.toContain('prf-barra');
+    expect(ids(buildPlan(prf(), []), 'prf')[0]).toBe('prf-barra');
+  });
+
+  it('a corrida alterna a cada treino da PRF, mesmo com outros treinos no meio', () => {
+    let sessions: SessionRecord[] = [];
+    const runs: string[] = [];
+    for (let day = 1; day <= 8; day++) {
+      const focus = day % 3 === 0 ? 'completo' : 'prf';
+      const plan = buildPlan(prf({ focus }), sessions);
+      if (focus === 'prf') runs.push(ids(plan).find((id) => id.startsWith('prf-corrida'))!);
+      sessions = [...sessions, done(plan, day)];
+    }
+    expect(runs).toEqual(['prf-corrida-12', 'prf-corrida-intervalada', 'prf-corrida-12', 'prf-corrida-intervalada', 'prf-corrida-12', 'prf-corrida-intervalada']);
+  });
+
+  it('descreve cada exercício como pedido', () => {
+    const s = prf();
+    const text = (id: string, phase: Plan['items'][number]['phase'] = 'prf') => prescription(makeItem(getExercise(id), phase, s));
+    expect(text('prf-trote', 'aquecimento')).toBe('5 min');
+    expect(text('prf-mobilidade', 'aquecimento')).toBe('3 min');
+    expect(text('prf-barra')).toBe('4 séries quase até a falha');
+    expect(text('prf-suspensao')).toBe('4 séries quase até a falha');
+    expect(text('prf-shuttle')).toBe('6 tiros');
+    expect(text('prf-impulsao')).toBe('5 saltos');
+    expect(text('prf-agachamento-salto')).toBe('3 × 8');
+    expect(text('prf-abdominal')).toBe('3 × 1 min');
+    expect(text('prf-corrida-12')).toBe('12 min');
+    expect(text('prf-corrida-intervalada')).toBe('6 × 2 min · 1 min de trote leve');
+    // Descansos pedidos: 2 min na barra, 1 min nos tiros e no abdominal.
+    expect(makeItem(getExercise('prf-barra'), 'prf', s).restSec).toBe(120);
+    expect(makeItem(getExercise('prf-shuttle'), 'prf', s).restSec).toBe(60);
+    expect(makeItem(getExercise('prf-abdominal'), 'prf', s).restSec).toBe(60);
+  });
+
+  it('cada teste mostra o índice do TAF 2021 e tem vídeo no YouTube', () => {
+    expect(getExercise('prf-barra').taf).toEqual({ masc: 'mín. 3 flexões', fem: '10 s em suspensão' });
+    expect(getExercise('prf-shuttle').taf?.masc).toBe('abaixo de 14 s');
+    expect(getExercise('prf-impulsao').taf).toEqual({ masc: 'mais de 2,00 m', fem: 'mais de 1,60 m' });
+    expect(getExercise('prf-abdominal').taf).toEqual({ masc: 'mín. 35 em 1 min', fem: 'mín. 28 em 1 min' });
+    expect(getExercise('prf-corrida-12').taf).toEqual({ masc: 'mín. 2.301 m em 12 min', fem: 'mín. 2.001 m em 12 min' });
+    for (const e of EXERCISES.filter((x) => x.category === 'prf')) {
+      expect(e.video?.length).toBeGreaterThan(5);
+      expect(videoUrl(e)).toContain('youtube.com/results?search_query=');
+    }
+  });
+
+  it('os treinos da PRF não mexem na alternância da fascite nem nos braços', () => {
+    let sessions: SessionRecord[] = [];
+    const strength: boolean[] = [];
+    for (let day = 1; day <= 6; day++) {
+      const focus = day % 2 === 0 ? 'prf' : 'completo';
+      const plan = buildPlan(prf({ focus }), sessions);
+      if (focus === 'completo') strength.push(ids(plan).includes('fa-elevacao'));
+      sessions = [...sessions, done(plan, day)];
+    }
+    expect(strength).toEqual([true, false, true]);
+    // Os exercícios da PRF nunca entram nos outros treinos.
+    for (const s of combos.filter((c) => c.focus !== 'prf')) {
+      for (const id of ids(buildPlan(s, []))) expect(id.startsWith('prf-')).toBe(false);
+    }
   });
 });

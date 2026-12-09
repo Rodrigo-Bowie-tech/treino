@@ -55,6 +55,20 @@ describe('progressão', () => {
     expect(curlShort.load).toBe(9);
   });
 
+  it('PRF: salto e corrida têm como meta passar a melhor marca; abdominal, 1 a mais em 1 min', () => {
+    const jump = getExercise('prf-impulsao') as RepsExercise;
+    expect(suggestTarget(jump, undefined).note).toContain('Primeira vez');
+    const jumps = { exerciseId: jump.id, phase: 'prf' as const, sets: [1.8, 1.95, 1.9].map((meters) => ({ reps: 1, meters })) };
+    expect(suggestTarget(jump, jumps).note).toContain('1,95 m');
+    const run = getExercise('prf-corrida-12') as RepsExercise;
+    expect(suggestTarget(run, { exerciseId: run.id, phase: 'prf', sets: [{ reps: 1, meters: 2250 }] }).note).toContain('2.250 m');
+    const abs = getExercise('prf-abdominal') as RepsExercise;
+    expect(suggestTarget(abs, undefined).note).toContain('1 min');
+    const t = suggestTarget(abs, { exerciseId: abs.id, phase: 'prf', sets: [{ reps: 33 }, { reps: 30 }, { reps: 28 }] });
+    expect(t.reps).toBe(34);
+    expect(t.note).toContain('33');
+  });
+
   it('sem carga, pede uma versão mais difícil ao chegar no máximo', () => {
     const t = suggestTarget(dips, { exerciseId: dips.id, phase: 'bracos', sets: [{ reps: 15 }, { reps: 15 }, { reps: 15 }] });
     expect(t.reps).toBe(15);

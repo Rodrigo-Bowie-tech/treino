@@ -5,6 +5,10 @@ import {
   ARM_DAY_WARMUP_POOL,
   EXERCISES,
   MAX_ARM_SETS,
+  PRF_COOLDOWN,
+  PRF_RUNS,
+  PRF_TESTS,
+  PRF_WARMUP,
   FASCIITIS_ALTERNATIVES,
   FASCIITIS_CORE,
   FASCIITIS_STRENGTH,
@@ -14,7 +18,7 @@ import {
   findExercise,
   getExercise,
 } from '../data/exercises';
-import type { Category, Exercise, Focus, Phase, Plan, PlanItem, SessionRecord, Settings, Side } from '../types';
+import type { Category, Exercise, Focus, Phase, Plan, PlanItem, PrfGroup, SessionRecord, Settings, Side } from '../types';
 import { lastEntries, liveSessions, suggestTarget } from './progress';
 import { estimateItem, estimateItems } from './steps';
 
@@ -41,9 +45,22 @@ export const ARM_DAY_BUDGETS: Record<Settings['durationMin'], { aquecimento: num
 
 /** Opções de tipo de treino, para as telas. */
 export const FOCUS_OPTIONS: [Focus, string][] = [
-  ['completo', 'Treino completo'],
+  ['completo', 'Completo'],
   ['bracos', 'Só braços'],
+  ['prf', 'Prova da PRF'],
 ];
+
+export const PRF_GROUP_OPTIONS: [PrfGroup, string][] = [
+  ['masc', 'Masculino'],
+  ['fem', 'Feminino'],
+];
+
+export function prfGroupOf(settings: Settings): PrfGroup {
+  return settings.prfGroup ?? 'masc';
+}
+
+/** O treino da PRF tem duração fixa (aquecimento de 8 min e volta à calma de 5 min). */
+export const PRF_WARMUP_SEC = 8 * 60;
 
 export function focusOf(settings: Settings): Focus {
   return settings.focus ?? 'completo';
@@ -60,6 +77,7 @@ function budgetsOf(settings: Settings): { aquecimento: number; fascite: number; 
  * no de 30; no "só braços", 7 min no de 60 e 5 nos outros.
  */
 export function warmupSec(durationMin: Settings['durationMin'], focus: Focus = 'completo'): number {
+  if (focus === 'prf') return PRF_WARMUP_SEC;
   return focus === 'bracos' ? ARM_DAY_BUDGETS[durationMin].aquecimento : BUDGETS[durationMin].aquecimento;
 }
 
@@ -371,6 +389,7 @@ export function buildPlan(settings: Settings, sessions: SessionRecord[]): Plan {
   const rotation = rotationOf(sessions);
   const durationMin = settings.durationMin;
   const item = (ex: Exercise, phase: Phase) => makeItem(ex, phase, settings, rotation.last);
+  if (focusOf(settings) === 'prf') return buildPrfPlan(settings, sessions, item);
 
   const warmup = buildWarmup(settings, item, rotation);
   const fasciitis = buildFasciitis(settings, sessions, item, rotation);
@@ -382,6 +401,26 @@ export function buildPlan(settings: Settings, sessions: SessionRecord[]): Plan {
 
   const items = [...warmup, ...fasciitis, ...arms, ...cooldown];
   return { durationMin, focus: focusOf(settings), items, totalSec: sum(items) };
+}
+
+/**
+ * Treino para a prova da PRF, sempre igual (não depende da duração escolhida):
+ * aquecimento de 8 min, barra fixa (flexões ou suspensão, conforme os índices
+ * escolhidos), shuttle run, impulsão horizontal, agachamento com salto, flexão
+ * abdominal, corrida e volta à calma de 5 min. A corrida alterna a cada treino
+ * da PRF entre 12 min contínuos e os tiros de 2 min.
+ */
+function buildPrfPlan(settings: Settings, sessions: SessionRecord[], item: (ex: Exercise, phase: Phase) => PlanItem): Plan {
+  const lastRun = liveSessions(sessions)
+    .flatMap((s) => s.entries)
+    .find((e) => PRF_RUNS.includes(e.exerciseId) && e.sets.length);
+  const run = lastRun?.exerciseId === PRF_RUNS[0] ? PRF_RUNS[1] : PRF_RUNS[0];
+  const items = [
+    ...PRF_WARMUP.map((id) => item(getExercise(id), 'aquecimento')),
+    ...[...PRF_TESTS[prfGroupOf(settings)], run].map((id) => item(getExercise(id), 'prf')),
+    ...PRF_COOLDOWN.map((id) => item(getExercise(id), 'alongamento')),
+  ];
+  return { durationMin: 60, focus: 'prf', items, totalSec: sum(items) };
 }
 
 export interface PhaseSummary {
@@ -405,13 +444,24 @@ export function phasesOf(plan: Plan): PhaseSummary[] {
 }
 
 /** Texto curto da prescrição: "3 × 8–12", "2 × 30 s cada lado", "2 min". */
+/** "2 min", "1,5 min", "40 s". */
+export function duration(secs: number): string {
+  return secs >= 60 && secs % 30 === 0 ? `${(secs / 60).toLocaleString('pt-BR')} min` : `${secs} s`;
+}
+
 export function prescription(item: PlanItem): string {
+  const ex = getExercise(item.exerciseId);
   const each = item.sides && item.sides.length > 1 ? ' cada lado' : item.sides?.length === 1 ? ` (${item.sides[0]})` : '';
+  const rest = ex.restLabel && item.restSec ? ` · ${duration(item.restSec)} de ${ex.restLabel.toLowerCase()}` : '';
+  if (ex.countLabel) return `${item.sets} ${ex.countLabel}${each}${rest}`;
+  if (ex.kind === 'reps' && ex.timeCap) {
+    const time = duration(ex.timeCap);
+    return `${item.sets > 1 ? `${item.sets} × ${time}` : time}${each}${rest}`;
+  }
   if (item.reps) {
     const [min, max] = item.reps;
-    return `${item.sets} × ${min === max ? min : `${min}–${max}`}${each}`;
+    return `${item.sets} × ${min === max ? min : `${min}–${max}`}${each}${rest}`;
   }
-  const secs = item.seconds ?? 0;
-  const time = secs >= 60 && secs % 30 === 0 ? `${(secs / 60).toLocaleString('pt-BR')} min` : `${secs} s`;
-  return item.sets > 1 ? `${item.sets} × ${time}${each}` : `${time}${each}`;
+  const time = duration(item.seconds ?? 0);
+  return `${item.sets > 1 ? `${item.sets} × ${time}` : time}${each}${rest}`;
 }

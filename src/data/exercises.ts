@@ -1,4 +1,4 @@
-import type { Category, Equipment, Exercise, Phase } from '../types';
+import type { Category, Equipment, Exercise, Phase, PrfGroup } from '../types';
 import { RETIRED } from './retired';
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -9,11 +9,13 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   ombros: 'Ombros',
   antebraco: 'Antebraço e pegada',
   alongamento: 'Alongamento final',
+  prf: 'Prova da PRF (TAF)',
 };
 
 export const PHASE_LABELS: Record<Phase, string> = {
   aquecimento: 'Aquecimento',
   fascite: 'Fascite plantar',
+  prf: 'Testes da PRF',
   bracos: 'Braços',
   alongamento: 'Alongamento final',
 };
@@ -1137,8 +1139,260 @@ const COOLDOWN: Exercise[] = [
   },
 ];
 
+/**
+ * Treino para a prova (TAF) da PRF, na ordem: aquecimento (8 min), barra fixa,
+ * shuttle run, impulsão horizontal, flexão abdominal, corrida e volta à calma
+ * (5 min). Índices mínimos do TAF de 2021; confira sempre o edital do seu concurso.
+ */
+const PRF: Exercise[] = [
+  {
+    id: 'prf-trote',
+    name: 'Trote leve',
+    category: 'prf',
+    kind: 'tempo',
+    seconds: 300,
+    steps: [
+      'Corra bem devagar, num ritmo em que dê para conversar.',
+      'Pise macio, com passadas curtas.',
+      'No último minuto, acelere um pouco.',
+    ],
+    caution: 'Com fascite: de tênis com amortecimento, de preferência em pista, terra ou grama.',
+    video: 'trote leve aquecimento antes da corrida',
+  },
+  {
+    id: 'prf-mobilidade',
+    name: 'Mobilidade de ombros e quadril',
+    category: 'prf',
+    kind: 'tempo',
+    seconds: 180,
+    steps: [
+      'Círculos grandes com os braços, para a frente e para trás (40 s).',
+      'Mãos na cintura: círculos amplos com o quadril, nos dois sentidos (40 s).',
+      'Apoiado na parede, balance cada perna para a frente e para trás e depois para os lados (30 s cada perna).',
+      'Agachamento lento e profundo, abrindo os joelhos, até completar o tempo.',
+    ],
+    video: 'mobilidade de ombros e quadril aquecimento',
+  },
+  {
+    id: 'prf-barra',
+    name: 'Barra fixa',
+    category: 'prf',
+    kind: 'reps',
+    group: 'masc',
+    sets: 4,
+    reps: [3, 12],
+    restSec: 120,
+    countLabel: 'séries quase até a falha',
+    taf: { masc: 'mín. 3 flexões', fem: '10 s em suspensão' },
+    needs: 'Barra fixa (de porta, praça ou academia) e um banco ou cadeira para subir',
+    steps: [
+      'Segure a barra com as palmas para a frente, mãos um pouco mais abertas que os ombros, braços totalmente esticados.',
+      'Puxe até o queixo passar da barra, sem balançar as pernas, e desça devagar até esticar de novo os braços.',
+      'Faça cada série quase até a falha (pare quando sobrar 1 repetição) e registre quantas saíram.',
+      'Se ainda não sai nenhuma: suba com impulso (pulando ou com o pé no banco) e desça devagar, em 3 a 5 s. Conte cada descida como 1 repetição.',
+    ],
+    tip: 'Na prova só vale a repetição completa: braços esticados embaixo e queixo acima da barra.',
+    caution: 'Desça da barra pelo banco, sem pular, para proteger o calcanhar.',
+    video: 'barra fixa TAF como fazer',
+  },
+  {
+    id: 'prf-suspensao',
+    name: 'Barra fixa: suspensão',
+    category: 'prf',
+    kind: 'tempo',
+    group: 'fem',
+    seconds: 40,
+    sets: 4,
+    restSec: 120,
+    stopwatch: true,
+    best: 'max',
+    countLabel: 'séries quase até a falha',
+    taf: { masc: 'mín. 3 flexões', fem: '10 s em suspensão' },
+    needs: 'Barra fixa (de porta, praça ou academia) e um banco ou cadeira para subir',
+    steps: [
+      'Suba no banco e segure a barra com as palmas para a frente, na posição pedida no edital.',
+      'Tire os pés e fique em suspensão o máximo que conseguir, sem balançar.',
+      'Toque em Parar quando não aguentar mais: o tempo fica registrado. Faça cada série quase até a falha.',
+      'Volte ao banco para descer.',
+    ],
+    tip: 'Meta do TAF 2021: 10 s. Quando passar de 40 s com folga, toque em +15 s para continuar.',
+    caution: 'Desça pelo banco, sem pular, para proteger o calcanhar.',
+    video: 'barra fixa feminina TAF suspensão',
+  },
+  {
+    id: 'prf-shuttle',
+    name: 'Shuttle run (corrida de ir e vir)',
+    category: 'prf',
+    kind: 'tempo',
+    seconds: 20,
+    sets: 6,
+    restSec: 60,
+    stopwatch: true,
+    best: 'min',
+    countLabel: 'tiros',
+    taf: { masc: 'abaixo de 14 s', fem: 'confira no edital' },
+    needs: 'Espaço plano com duas linhas a 9,14 m (a distância mais usada; confira no edital) e dois objetos pequenos',
+    steps: [
+      'Saia de trás da linha de partida quando o app disser "Vai!".',
+      'Corra até a outra linha, pegue um objeto, volte e deixe-o atrás da linha de partida; busque o segundo e cruze a linha de partida correndo.',
+      'Troque de direção rápido: baixe o corpo e firme o pé de fora.',
+      'Toque em Parar ao cruzar a linha: o tempo do tiro fica registrado. Descanse 1 min entre os tiros.',
+    ],
+    caution:
+      'Tiros e trocas de direção forçam o calcanhar: use tênis, em piso firme e que não escorregue. Com dor da fascite, faça menos tiros.',
+    video: 'shuttle run TAF como fazer',
+  },
+  {
+    id: 'prf-impulsao',
+    name: 'Impulsão horizontal',
+    category: 'prf',
+    kind: 'reps',
+    sets: 5,
+    reps: [1, 1],
+    secPerRep: 5,
+    restSec: 45,
+    logDistance: true,
+    distanceStep: 0.05,
+    countLabel: 'saltos',
+    taf: { masc: 'mais de 2,00 m', fem: 'mais de 1,60 m' },
+    needs: 'Trena ou fita métrica e um piso que não escorregue (grama ou tatame é melhor)',
+    steps: [
+      'Pés juntos e paralelos atrás da linha.',
+      'Balance os braços para trás dobrando os joelhos e salte para a frente o mais longe que puder, levando os braços à frente.',
+      'Caia com os dois pés, sem pôr as mãos no chão atrás de você.',
+      'Meça da linha até o calcanhar que ficou mais atrás e registre. Vale o melhor dos 5 saltos.',
+    ],
+    caution: 'A aterrissagem força o calcanhar: amorteça dobrando os joelhos e evite piso duro. Com dor da fascite, faça menos saltos.',
+    video: 'impulsão horizontal TAF técnica',
+  },
+  {
+    id: 'prf-agachamento-salto',
+    name: 'Agachamento com salto',
+    category: 'prf',
+    kind: 'reps',
+    sets: 3,
+    reps: [8, 8],
+    secPerRep: 3,
+    restSec: 60,
+    steps: [
+      'Pés na largura dos ombros.',
+      'Agache até as coxas ficarem quase paralelas ao chão e salte o mais alto que puder, levando os braços para cima.',
+      'Caia macio, dobrando os joelhos, e emende o próximo agachamento.',
+    ],
+    tip: 'Dá força e explosão para a impulsão horizontal.',
+    caution: 'Com dor no calcanhar, faça o agachamento sem o salto, subindo rápido na ponta dos pés.',
+    video: 'agachamento com salto como fazer',
+  },
+  {
+    id: 'prf-abdominal',
+    name: 'Flexão abdominal (1 min)',
+    category: 'prf',
+    kind: 'reps',
+    sets: 3,
+    reps: [20, 50],
+    timeCap: 60,
+    restSec: 60,
+    taf: { masc: 'mín. 35 em 1 min', fem: 'mín. 28 em 1 min' },
+    needs: 'Tapete ou colchonete',
+    steps: [
+      'Deitado de costas, joelhos dobrados e pés apoiados no chão (se der, com alguém segurando os pés).',
+      'Braços cruzados sobre o peito: suba o tronco até os cotovelos encostarem nas coxas.',
+      'Desça até as escápulas tocarem o chão. Isso é 1 repetição.',
+      'Faça no ritmo da prova durante o minuto e registre quantas saíram. Siga a execução do edital do seu concurso.',
+    ],
+    tip: 'Ritmo para passar: masc. 35 em 1 min (1 a cada 1,7 s); fem. 28 (1 a cada 2,1 s).',
+    video: 'flexão abdominal TAF PRF como fazer',
+  },
+  {
+    id: 'prf-corrida-12',
+    name: 'Corrida de 12 min no ritmo da prova',
+    category: 'prf',
+    kind: 'reps',
+    sets: 1,
+    reps: [1, 1],
+    timeCap: 720,
+    logDistance: true,
+    distanceStep: 10,
+    taf: { masc: 'mín. 2.301 m em 12 min', fem: 'mín. 2.001 m em 12 min' },
+    needs: 'Pista, rua plana ou esteira; um relógio ou app que meça a distância ajuda',
+    steps: [
+      'Corra 12 min sem parar, num ritmo constante.',
+      'Ritmo para passar: masc. cerca de 5:13 por km (2.301 m); fem. cerca de 6:00 por km (2.001 m).',
+      'Ao fim do tempo, registre a distância que você correu.',
+    ],
+    tip: 'Comece num ritmo que dê para manter e acelere só no último minuto.',
+    caution: 'Com fascite, prefira pista, terra ou esteira e tênis com bom amortecimento.',
+    video: 'teste de cooper 12 minutos como treinar',
+  },
+  {
+    id: 'prf-corrida-intervalada',
+    name: 'Corrida intervalada (2 min forte, 1 min leve)',
+    category: 'prf',
+    kind: 'tempo',
+    seconds: 120,
+    sets: 6,
+    restSec: 60,
+    restLabel: 'Trote leve',
+    taf: { masc: 'mín. 2.301 m em 12 min', fem: 'mín. 2.001 m em 12 min' },
+    needs: 'Pista, rua plana ou esteira',
+    steps: [
+      'Corra 2 min forte, um pouco acima do ritmo da prova.',
+      'Depois, 1 min de trote leve para recuperar (o app avisa quando voltar a correr forte).',
+      'Repita 6 vezes.',
+    ],
+    tip: 'Alterna com a corrida contínua de 12 min: um treino de cada.',
+    caution: 'Com fascite, prefira pista, terra ou esteira e tênis com bom amortecimento.',
+    video: 'treino intervalado corrida 2 minutos forte 1 minuto leve',
+  },
+  {
+    id: 'prf-caminhada',
+    name: 'Caminhada',
+    category: 'prf',
+    kind: 'tempo',
+    seconds: 180,
+    steps: ['Caminhe em ritmo tranquilo, soltando os braços.', 'Respire fundo até o coração desacelerar.'],
+    video: 'volta à calma depois da corrida caminhada',
+  },
+  {
+    id: 'prf-alongamento',
+    name: 'Alongamento de pernas, quadril e ombros',
+    category: 'prf',
+    kind: 'tempo',
+    seconds: 120,
+    steps: [
+      'Panturrilha na parede, perna de trás esticada (15 s cada perna).',
+      'Parte de trás da coxa: calcanhar num degrau, perna esticada, tronco à frente (15 s cada).',
+      'Frente da coxa: em pé, segure o pé atrás com a mão (15 s cada).',
+      'Ombros: braço cruzado à frente do peito, puxado pelo outro (15 s cada).',
+    ],
+    video: 'alongamento depois da corrida pernas',
+  },
+];
+
 /** Exercícios do programa (entram nos treinos e na lista). */
-export const EXERCISES: Exercise[] = [...WARMUP, ...FASCIITIS, ...BICEPS, ...TRICEPS, ...SHOULDERS, ...FOREARMS, ...COOLDOWN];
+export const EXERCISES: Exercise[] = [
+  ...WARMUP,
+  ...FASCIITIS,
+  ...BICEPS,
+  ...TRICEPS,
+  ...SHOULDERS,
+  ...FOREARMS,
+  ...COOLDOWN,
+  ...PRF,
+];
+
+/** Treino da PRF: aquecimento (8 min), testes em ordem e volta à calma (5 min). */
+export const PRF_WARMUP = ['prf-trote', 'prf-mobilidade'];
+export const PRF_TESTS: Record<PrfGroup, string[]> = {
+  masc: ['prf-barra', 'prf-shuttle', 'prf-impulsao', 'prf-agachamento-salto', 'prf-abdominal'],
+  fem: ['prf-suspensao', 'prf-shuttle', 'prf-impulsao', 'prf-agachamento-salto', 'prf-abdominal'],
+};
+/** A corrida alterna a cada treino: 12 min contínuos no ritmo da prova, depois os tiros de 2 min. */
+export const PRF_RUNS = ['prf-corrida-12', 'prf-corrida-intervalada'];
+export const PRF_COOLDOWN = ['prf-caminhada', 'prf-alongamento'];
+/** Orientação geral do treino da PRF. */
+export const PRF_ADVICE =
+  'Comece leve e aumente aos poucos; com dor ou algum problema de saúde, ajuste com um profissional de educação física.';
 
 const BY_ID = new Map([...RETIRED, ...EXERCISES].map((e) => [e.id, e]));
 

@@ -1,5 +1,5 @@
 import { EQUIPMENT_LABELS } from '../data/exercises';
-import { FOCUS_OPTIONS, focusOf } from '../lib/plan';
+import { FOCUS_OPTIONS, PRF_GROUP_OPTIONS, focusOf, prfGroupOf } from '../lib/plan';
 import type { Equipment, FootSide, Settings } from '../types';
 
 const EQUIPMENT: Equipment[] = ['halteres', 'banco', 'elastico', 'barra'];
@@ -42,9 +42,24 @@ export function TrainingSettings({ value, onChange }: Props) {
         </div>
         <span className="hint">
           Só braços: aquecimento curto (5 a 7 min), sem a fascite, e o resto do tempo de braço, com halteres e com o peso do
-          corpo. Dá para trocar a qualquer dia na tela inicial.
+          corpo. Prova da PRF: treino para o TAF (barra fixa, shuttle run, impulsão, abdominal e corrida), com duração fixa de
+          cerca de 55 min. Dá para trocar a qualquer dia na tela inicial.
         </span>
       </div>
+
+      {focusOf(value) === 'prf' && (
+        <div className="field">
+          <span className="field-label">Índices da prova da PRF</span>
+          <div className="chips" role="group" aria-label="Índices da prova">
+            {PRF_GROUP_OPTIONS.map(([g, label]) => (
+              <button key={g} type="button" className="chip" aria-pressed={prfGroupOf(value) === g} onClick={() => onChange({ prfGroup: g })}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="hint">Muda a barra fixa (flexões ou suspensão) e os índices mostrados.</span>
+        </div>
+      )}
 
       <fieldset>
         <legend>Equipamentos que você tem</legend>

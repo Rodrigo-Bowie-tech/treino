@@ -151,6 +151,9 @@
 .phase-alongamento {
   --phase-color: #3987e5;
 }
+.phase-prf {
+  --phase-color: #c98a00;
+}
 
 .superset {
   display: flex;
@@ -276,6 +279,13 @@
 
 .step-card.kind-descanso .big-clock,
 .step-card.kind-prep .big-clock {
+  color: var(--ink-2);
+}
+
+.taf-line {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--ink-2);
 }
 

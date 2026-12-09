@@ -1,4 +1,5 @@
 import type { EndReason, Phase, Plan, SessionEntry, SessionRecord, SetLog, Side } from '../types';
+import { getExercise } from '../data/exercises';
 import { SESSION_LIMIT_SEC, expandPlan, isTimed, type Step } from './steps';
 
 export interface LoggedSet {
@@ -59,7 +60,8 @@ export function limitReached(s: ActiveSession, now: number): boolean {
   return activeMs(s, now) >= SESSION_LIMIT_SEC * 1000;
 }
 
-function stepElapsedMs(s: ActiveSession, now: number): number {
+/** Tempo já passado na etapa atual, sem as pausas (ms). */
+export function stepElapsedMs(s: ActiveSession, now: number): number {
   return (s.pausedAt ?? now) - s.stepStartedAt - s.stepPausedMs;
 }
 
@@ -89,7 +91,10 @@ function logTimed(s: ActiveSession, seconds: number, at: number): LoggedSet[] {
   const step = currentStep(s);
   if (!step || step.kind !== 'tempo' || seconds < 5) return s.log;
   const log = s.log.filter((l) => !(l.item === step.item && l.set === step.set && l.side === step.side));
-  return [...log, { item: step.item, set: step.set, side: step.side, data: { seconds: Math.round(seconds) }, at }];
+  // No cronômetro (tiro do shuttle run, suspensão) o décimo de segundo importa.
+  const ex = getExercise(s.plan.items[step.item].exerciseId);
+  const value = ex.kind === 'tempo' && ex.stopwatch ? Math.round(seconds * 10) / 10 : Math.round(seconds);
+  return [...log, { item: step.item, set: step.set, side: step.side, data: { seconds: value }, at }];
 }
 
 /** Avança para a próxima etapa (pular). O tempo já feito de um exercício por tempo é registrado. */
@@ -111,6 +116,11 @@ export function resume(s: ActiveSession, now: number): ActiveSession {
   if (s.pausedAt == null) return s;
   const paused = now - s.pausedAt;
   return { ...s, pausedAt: undefined, pausedMs: s.pausedMs + paused, stepPausedMs: s.stepPausedMs + paused };
+}
+
+/** Recomeça o relógio da etapa atual (ex.: zerar o minuto do abdominal antes de começar). */
+export function restartStep(s: ActiveSession, now: number): ActiveSession {
+  return goTo(resume(s, now), s.index, now);
 }
 
 export function addTime(s: ActiveSession, seconds: number): ActiveSession {

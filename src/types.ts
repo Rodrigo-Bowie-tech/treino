@@ -1,14 +1,20 @@
 export type Equipment = 'halteres' | 'banco' | 'elastico' | 'barra';
 
-export type Category = 'aquecimento' | 'fascite' | 'biceps' | 'triceps' | 'ombros' | 'antebraco' | 'alongamento';
+export type Category = 'aquecimento' | 'fascite' | 'biceps' | 'triceps' | 'ombros' | 'antebraco' | 'alongamento' | 'prf';
 
 /** Blocos do treino, nesta ordem. */
-export type Phase = 'aquecimento' | 'fascite' | 'bracos' | 'alongamento';
+export type Phase = 'aquecimento' | 'fascite' | 'prf' | 'bracos' | 'alongamento';
 
 export type Side = 'esquerdo' | 'direito';
 
-/** Tipo de treino: completo (aquecimento, fascite, braços e alongamento) ou só braços (aquecimento curto e braços). */
-export type Focus = 'completo' | 'bracos';
+/**
+ * Tipo de treino: completo (aquecimento, fascite, braços e alongamento), só
+ * braços (aquecimento curto e braços) ou treino para a prova (TAF) da PRF.
+ */
+export type Focus = 'completo' | 'bracos' | 'prf';
+
+/** Índices da prova da PRF: masculinos ou femininos (a barra fixa muda). */
+export type PrfGroup = 'masc' | 'fem';
 
 export type FootSide = 'ambos' | Side;
 
@@ -33,6 +39,14 @@ interface BaseExercise {
   restSec?: number;
   /** O que buscar no YouTube para ver o exercício; sem valor = o nome do exercício. */
   video?: string;
+  /** Como contar as séries na prescrição, ex.: "tiros" → "6 tiros". */
+  countLabel?: string;
+  /** Nome do descanso entre as séries, ex.: "Trote leve" (sem valor = "Descanso"). */
+  restLabel?: string;
+  /** Índice mínimo na prova (TAF) da PRF, para mostrar junto do exercício. */
+  taf?: { masc?: string; fem?: string };
+  /** Só entra no treino da PRF de quem escolheu estes índices. */
+  group?: PrfGroup;
 }
 
 /** Exercício por tempo (aquecimento, alongamentos, isometrias). */
@@ -40,6 +54,13 @@ export interface TimedExercise extends BaseExercise {
   kind: 'tempo';
   seconds: number;
   sets?: number;
+  /**
+   * Cronômetro: o relógio conta para cima e "Parar" registra o tempo feito
+   * (ex.: o tempo de cada tiro do shuttle run). `seconds` é o limite.
+   */
+  stopwatch?: boolean;
+  /** Qual tempo é o melhor no histórico: o menor (corrida) ou o maior (suspensão). */
+  best?: 'min' | 'max';
 }
 
 /** Exercício por repetições, em séries. */
@@ -55,6 +76,12 @@ export interface RepsExercise extends BaseExercise {
   bodyweightFirst?: boolean;
   /** Cadência recomendada, ex.: "3 s subindo · 2 s parado · 3 s descendo". */
   tempo?: string;
+  /** Série com tempo fixo (s): o app conta o tempo e depois registra quantas repetições (ou a distância) saíram. */
+  timeCap?: number;
+  /** Registra a distância (m) de cada série em vez das repetições (saltos, corrida). */
+  logDistance?: boolean;
+  /** Passo do campo de distância, em metros. */
+  distanceStep?: number;
 }
 
 export type Exercise = TimedExercise | RepsExercise;
@@ -86,6 +113,8 @@ export interface Settings {
   durationMin: 30 | 45 | 60;
   /** Tipo de treino; sem valor = completo (ajustes antigos). */
   focus?: Focus;
+  /** Índices usados no treino da PRF; sem valor = masculinos. */
+  prfGroup?: PrfGroup;
   /** Descanso entre séries dos exercícios de braço. */
   restSec: number;
   /** Inclui o bloco de fascite plantar. */
@@ -103,6 +132,8 @@ export interface SetLog {
   reps?: number;
   load?: number;
   seconds?: number;
+  /** Distância (m): salto ou corrida. */
+  meters?: number;
 }
 
 export interface SessionEntry {

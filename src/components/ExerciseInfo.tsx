@@ -1,4 +1,4 @@
-import { AlertTriangle, CirclePlay, Lightbulb } from 'lucide-react';
+import { AlertTriangle, CirclePlay, Lightbulb, Target } from 'lucide-react';
 import { CATEGORY_LABELS, equipmentLabel } from '../data/exercises';
 import { videoUrl } from '../lib/video';
 import type { Exercise } from '../types';
@@ -10,6 +10,7 @@ export function ExerciseTags({ ex }: { ex: Exercise }) {
       <span className="tag">{equipmentLabel(ex) ?? 'Sem equipamento'}</span>
       {ex.seated && <span className="tag">Sentado ou deitado</span>}
       {ex.perSide && <span className="tag">Um lado de cada vez</span>}
+      {ex.group && <span className="tag">Índices {ex.group === 'fem' ? 'femininos' : 'masculinos'}</span>}
     </div>
   );
 }
@@ -42,6 +43,18 @@ export function ExerciseInfo({ ex, compact, onVideo }: { ex: Exercise; compact?:
         <p className="small">
           <strong>Material:</strong> {ex.needs}
         </p>
+      )}
+      {ex.taf && (
+        <div className="alert info">
+          <Target className="alert-icon" size={18} aria-hidden />
+          <div className="alert-body">
+            <strong>Índice mínimo do TAF 2021</strong>
+            <span>
+              {[ex.taf.masc && `masc.: ${ex.taf.masc}`, ex.taf.fem && `fem.: ${ex.taf.fem}`].filter(Boolean).join(' · ')}. Confira no edital do seu
+              concurso.
+            </span>
+          </div>
+        </div>
       )}
       {ex.tip && (
         <div className="alert">

@@ -13,7 +13,17 @@ function doneSets(entry: SessionEntry | undefined): SetLog[] {
   return (entry?.sets ?? []).filter((s) => (s.reps ?? 0) > 0);
 }
 
+/** "1,95 m" (saltos) ou "2.350 m" (corrida). */
+export function fmtMeters(m: number): string {
+  return `${m.toLocaleString('pt-BR', { minimumFractionDigits: m < 10 ? 2 : 0, maximumFractionDigits: m < 10 ? 2 : 0 })} m`;
+}
+
 export function summarizeSets(sets: SetLog[]): string {
+  const meters = sets.map((s) => s.meters ?? 0).filter((m) => m > 0);
+  if (meters.length) {
+    const best = fmtMeters(Math.max(...meters));
+    return meters.length > 1 ? `${meters.map((m) => fmtMeters(m)).join(', ')} (melhor: ${best})` : best;
+  }
   const reps = sets.map((s) => s.reps ?? 0).join(', ');
   const loads = sets.map((s) => s.load ?? 0).filter((l) => l > 0);
   const load = loads.length ? Math.max(...loads) : 0;
@@ -30,6 +40,28 @@ export function suggestTarget(ex: RepsExercise, last: SessionEntry | undefined):
   // tempo) não segura a progressão, e um treino mais curto (menos séries) também pode fazer subir.
   const required = Math.max(1, Math.min(ex.sets, last?.planned ?? ex.sets));
   const sets = doneSets(last).slice(0, required);
+
+  // Salto ou corrida: a meta é passar a melhor marca da última vez.
+  if (ex.logDistance) {
+    const best = Math.max(0, ...doneSets(last).map((s) => s.meters ?? 0));
+    return {
+      reps: 1,
+      note: best
+        ? `Melhor marca da última vez: ${fmtMeters(best)}. Tente passar dela.`
+        : ex.timeCap
+          ? 'Primeira vez: no fim do tempo, registre a distância que você fez.'
+          : 'Primeira vez: meça cada tentativa e registre; vale a melhor.',
+    };
+  }
+  // Repetições num tempo fixo (ex.: 1 min de abdominal): a meta é fazer 1 a mais que a melhor série.
+  if (ex.timeCap) {
+    const best = Math.max(0, ...sets.map((s) => s.reps ?? 0));
+    const time = ex.timeCap % 60 === 0 ? `${ex.timeCap / 60} min` : `${ex.timeCap} s`;
+    return best
+      ? { reps: best + 1, note: `Melhor série da última vez: ${best} em ${time}. Meta: ${best + 1} ou mais, no ritmo da prova.` }
+      : { reps: min, note: `Primeira vez: faça o máximo que conseguir em ${time}, no ritmo da prova, e registre.` };
+  }
+
   if (!sets.length) {
     if (ex.bodyweightFirst) return { reps: max, note: `Primeira vez: sem peso extra, ${max} repetições bem lentas.` };
     return ex.load
