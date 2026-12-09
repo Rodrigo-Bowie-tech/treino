@@ -7,11 +7,12 @@ import { LineChart } from '../components/charts';
 import { formatDate, formatLongDate, formatShortDate, formatTime } from '../lib/dates';
 import { capitalize } from '../lib/format';
 import { PainScale } from '../components/PainScale';
-import { PHASE_LABELS, findExercise } from '../data/exercises';
+import { findExercise, phaseLabel } from '../data/exercises';
 import { db, deleteSession, saveSession } from '../db';
 import { useSessions } from '../hooks/data';
 import { clock } from '../lib/cues';
-import { fmtKg, summarizeSets } from '../lib/progress';
+import { summarizeSets } from '../lib/progress';
+import { type Best, bestOf, formatBest } from '../lib/results';
 import type { EndReason, Phase, SessionEntry, SessionRecord } from '../types';
 
 const END_LABELS: Record<EndReason, { label: string; cls: string }> = {
@@ -21,25 +22,23 @@ const END_LABELS: Record<EndReason, { label: string; cls: string }> = {
 };
 
 function entryText(entry: SessionEntry): string {
-  if (entry.sets.some((s) => s.reps != null)) return summarizeSets(entry.sets);
+  if (entry.sets.some((s) => s.reps != null || s.meters != null)) return summarizeSets(entry.sets);
+  const best = bestOf(entry);
+  if (best?.unit === 's') {
+    const times = entry.sets.map((s) => `${(s.seconds ?? 0).toLocaleString('pt-BR')} s`).join(', ');
+    return entry.sets.length > 1 ? `${times} (${best.better === 'min' ? 'melhor tiro' : 'melhor'}: ${best.text})` : times;
+  }
   const secs = entry.sets.map((s) => s.seconds ?? 0);
   const total = secs.reduce((a, b) => a + b, 0);
   return entry.sets.length > 1 ? `${entry.sets.length} × ${Math.round(total / entry.sets.length)} s` : `${total} s`;
 }
 
-/** Métrica de evolução de um exercício num treino: maior carga ou, sem carga, a melhor série. */
-function metric(entry: SessionEntry): { value: number; kind: 'kg' | 'reps' } | undefined {
-  const loads = entry.sets.map((s) => s.load ?? 0).filter((l) => l > 0);
-  if (loads.length) return { value: Math.max(...loads), kind: 'kg' };
-  const reps = entry.sets.map((s) => s.reps ?? 0).filter((r) => r > 0);
-  if (reps.length) return { value: Math.max(...reps), kind: 'reps' };
-  return undefined;
-}
+const METRIC_NAMES: Record<Best['unit'], string> = { kg: 'Maior carga', rep: 'Melhor série', m: 'Melhor marca', s: 'Melhor tempo' };
 
 function SessionDetail({ session, onClose }: { session: SessionRecord; onClose: () => void }) {
   const [pain, setPain] = useState(session.footPain);
   const [notes, setNotes] = useState(session.notes ?? '');
-  const phases = (['aquecimento', 'fascite', 'bracos', 'alongamento'] as Phase[])
+  const phases = (['aquecimento', 'fascite', 'prf', 'bracos', 'alongamento'] as Phase[])
     .map((p) => ({ phase: p, entries: session.entries.filter((e) => e.phase === p) }))
     .filter((g) => g.entries.length);
   const changed = pain !== session.footPain || notes.trim() !== (session.notes ?? '');
@@ -83,7 +82,7 @@ function SessionDetail({ session, onClose }: { session: SessionRecord; onClose: 
       </p>
       {phases.map((g) => (
         <section key={g.phase}>
-          <h3 className="section-title">{PHASE_LABELS[g.phase]}</h3>
+          <h3 className="section-title">{phaseLabel(g.phase, session.entries.some((e) => e.phase === 'prf') ? 'prf' : undefined)}</h3>
           <ul className="list">
             {g.entries.map((e) => (
               <li key={e.exerciseId} className="list-item static">
@@ -123,23 +122,25 @@ export function HistoryPage() {
 
   const painData = chronological.filter((s) => s.footPain != null).map((s) => ({ x: Date.parse(s.startedAt), values: [s.footPain] }));
 
-  // Exercícios com séries registradas, para o gráfico de evolução.
+  // Exercícios com séries registradas, para o gráfico de evolução (inclui os testes da PRF:
+  // distância do salto e da corrida, tempo dos tiros e da suspensão).
   const tracked = new Map<string, string>();
   for (const s of chronological) {
     for (const e of s.entries) {
       const ex = findExercise(e.exerciseId);
-      if (ex?.kind === 'reps' && metric(e)) tracked.set(ex.id, ex.name);
+      if (ex && (ex.kind === 'reps' || (ex.kind === 'tempo' && ex.stopwatch)) && bestOf(e)) tracked.set(ex.id, ex.name);
     }
   }
   const options = [...tracked].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const selected = tracked.has(exerciseId) ? exerciseId : options[0]?.[0];
   const progress = chronological.flatMap((s) => {
     const e = s.entries.find((x) => x.exerciseId === selected);
-    const m = e && metric(e);
+    const m = e && bestOf(e);
     return m ? [{ x: Date.parse(s.startedAt), m }] : [];
   });
-  const progressKind = progress.some((p) => p.m.kind === 'kg') ? 'kg' : 'reps';
-  const progressData = progress.filter((p) => p.m.kind === progressKind).map((p) => ({ x: p.x, values: [p.m.value] }));
+  // Se o exercício teve séries com e sem carga, o gráfico mostra a carga.
+  const progressUnit: Best['unit'] = progress.some((p) => p.m.unit === 'kg') ? 'kg' : (progress[0]?.m.unit ?? 'rep');
+  const progressData = progress.filter((p) => p.m.unit === progressUnit).map((p) => ({ x: p.x, values: [p.m.value] }));
 
   return (
     <>
@@ -185,8 +186,8 @@ export function HistoryPage() {
               {progressData.length >= 2 ? (
                 <LineChart
                   data={progressData}
-                  series={[{ name: progressKind === 'kg' ? 'Maior carga' : 'Melhor série', color: 'var(--series-1)' }]}
-                  formatY={(v) => (progressKind === 'kg' ? fmtKg(v) : `${v} rep.`)}
+                  series={[{ name: METRIC_NAMES[progressUnit], color: 'var(--series-1)' }]}
+                  formatY={(v) => formatBest(v, progressUnit)}
                   formatX={(x) => formatShortDate(new Date(x))}
                   ariaLabel={`Evolução de ${tracked.get(selected!)}`}
                 />
@@ -219,13 +220,16 @@ export function HistoryPage() {
             <ul className="list">
               {sessions.map((s) => {
                 const arms = s.entries.filter((e) => e.phase === 'bracos').length;
+                // Testes do TAF feitos (o agachamento com salto é só preparo para a impulsão).
+                const prfTests = s.entries.filter((e) => e.phase === 'prf' && findExercise(e.exerciseId)?.taf).length;
                 return (
                   <li key={s.id}>
                     <button type="button" className="list-item" onClick={() => setOpen(s)}>
                       <span className="main">
                         <span className="title">{formatDate(new Date(s.startedAt))}</span>
                         <span className="meta">
-                          {clock(s.activeSec)} · {arms} {arms === 1 ? 'exercício' : 'exercícios'} de braço
+                          {clock(s.activeSec)} ·{' '}
+                          {prfTests ? `treino da PRF (${prfTests} ${prfTests === 1 ? 'teste' : 'testes'})` : `${arms} ${arms === 1 ? 'exercício' : 'exercícios'} de braço`}
                           {s.footPain != null ? ` · dor ${s.footPain}/10` : ''}
                         </span>
                       </span>

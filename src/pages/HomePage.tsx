@@ -7,11 +7,12 @@ import { formatLongDate, formatTime, relativeDay } from '../lib/dates';
 import { capitalize } from '../lib/format';
 import { PlanView, minutes } from '../components/PlanView';
 import { TrainingSettings } from '../components/TrainingSettings';
+import { PRF_ADVICE } from '../data/exercises';
 import { db, saveSession } from '../db';
 import { useAllSessions, useEditableSettings, useProfile, useSyncStatus } from '../hooks/data';
 import { loadActive, saveActive } from '../lib/activeStore';
 import { unlockAudio } from '../lib/cues';
-import { buildPlan } from '../lib/plan';
+import { FOCUS_OPTIONS, PRF_GROUP_OPTIONS, buildPlan, focusOf, prfGroupOf } from '../lib/plan';
 import { liveSessions } from '../lib/progress';
 import { abandonedRecord, activeMs, isAbandoned, startSession } from '../lib/session';
 import { SESSION_LIMIT_SEC } from '../lib/steps';
@@ -107,7 +108,7 @@ export function HomePage() {
           </div>
           <p className="muted">
             Cada treino tem até 1 hora: aquecimento que faz suar, exercícios para a fascite plantar, bastante braço e um
-            alongamento no fim. Conte o que você tem em casa:
+            alongamento no fim (ou, nos dias que quiser, só braços). Conte o que você tem em casa:
           </p>
           <TrainingSettings value={settings} onChange={changeSettings} />
           <button type="button" className="btn block" onClick={() => changeSettings({ configured: true })}>
@@ -120,21 +121,70 @@ export function HomePage() {
             <h2>
               <Timer size={20} aria-hidden /> ≈ {minutes(plan.totalSec)}
             </h2>
-            <div className="chips" role="group" aria-label="Duração do treino">
-              {([30, 45, 60] as const).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className="chip"
-                  aria-pressed={settings.durationMin === d}
-                  onClick={() => changeSettings({ durationMin: d })}
-                >
-                  {d} min
-                </button>
-              ))}
-            </div>
+            {/* O treino da PRF tem duração fixa: a escolha de duração não vale para ele. */}
+            {focusOf(settings) !== 'prf' && (
+              <div className="chips" role="group" aria-label="Duração do treino">
+                {([30, 45, 60] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className="chip"
+                    aria-pressed={settings.durationMin === d}
+                    onClick={() => changeSettings({ durationMin: d })}
+                  >
+                    {d} min
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+          <div className="chips" role="group" aria-label="Tipo de treino">
+            {FOCUS_OPTIONS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className="chip"
+                aria-pressed={focusOf(settings) === value}
+                onClick={() => changeSettings({ focus: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {focusOf(settings) === 'prf' && (
+            <>
+              <div className="chips" role="group" aria-label="Índices da prova">
+                {PRF_GROUP_OPTIONS.map(([value]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="chip"
+                    aria-pressed={prfGroupOf(settings) === value}
+                    onClick={() => changeSettings({ prfGroup: value })}
+                  >
+                    Índices {value === 'fem' ? 'femininos' : 'masculinos'}
+                  </button>
+                ))}
+              </div>
+              <div className="alert warning">
+                <div className="alert-body">
+                  <span>
+                    Treino para o TAF da PRF, com os índices de 2021 (confira o edital do seu concurso). {PRF_ADVICE}
+                  </span>
+                  {settings.fasciitis && (
+                    <span>
+                      Corrida, tiros e saltos têm impacto: com a fascite, use tênis com amortecimento e diminua os tiros e os saltos se o
+                      calcanhar doer.
+                    </span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
           <p className="muted small">
+            {focusOf(settings) === 'bracos'
+              ? `Aquecimento curto e só braços, com halteres e com o peso do corpo.${settings.fasciitis ? ' Hoje sem os exercícios da fascite: se der, alongue o pé em outro momento.' : ''} `
+              : ''}
             Limite de {SESSION_LIMIT_SEC / 60} min por treino (pausas não contam). Toque num exercício para ver como fazer.
           </p>
           <button type="button" className="btn block big" onClick={start} disabled={!!active}>

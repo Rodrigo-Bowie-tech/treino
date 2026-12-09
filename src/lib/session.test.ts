@@ -14,8 +14,10 @@ import {
   logSet,
   next,
   pause,
+  previous,
   resume,
   startSession,
+  stop,
   stepRemainingMs,
   stepsOf,
   tick,
@@ -122,6 +124,49 @@ describe('treino em andamento', () => {
     const record = toRecord(s, at, 'encerrado');
     expect(record.entries.find((e) => e.exerciseId === 'bi-rosca-direta')!.sets).toEqual([{ reps: 12, load: 8 }]);
     expect(record.entries.find((e) => e.exerciseId === plan.items[partner].exerciseId)!.sets).toEqual([{ reps: 11, load: 6 }]);
+  });
+
+  it('PRF: o cronômetro do shuttle run registra o tempo do tiro; abdominal tem 1 min; salto registra a distância', () => {
+    const prfPlan = buildPlan({ ...defaultSettings('p1'), configured: true, focus: 'prf' }, []);
+    let s = startSession(prfPlan, T0, 'prf', 'p1');
+    const shuttle = prfPlan.items.findIndex((i) => i.exerciseId === 'prf-shuttle');
+    let at = T0;
+    while (currentStep(s)!.item !== shuttle || currentStep(s)!.kind !== 'tempo') {
+      at += 1000;
+      s = currentStep(s)!.kind === 'serie' ? logSet(s, { reps: 3 }, at) : next(s, at);
+    }
+    // O cronômetro não termina sozinho: muito depois do limite estimado (20 s), continua esperando o "Parar".
+    expect(tick(s, at + 60_000).advanced).toBe(false);
+    // O tiro durou 12,4 s: "Parar" registra esse tempo.
+    s = stop(s, at + 12_400);
+    expect(s.log.at(-1)).toMatchObject({ item: shuttle, set: 1, data: { seconds: 12.4 } });
+    expect(currentStep(s)).toMatchObject({ kind: 'descanso', seconds: 60 });
+    // No tiro seguinte, "Pular" (calcanhar doendo) segue sem registrar um tempo falso.
+    s = tick(s, (at += 12_400 + 61_000)).session;
+    expect(currentStep(s)).toMatchObject({ kind: 'tempo', item: shuttle, set: 2 });
+    const before = s.log.length;
+    s = next(s, at + 6_500);
+    expect(s.log.length).toBe(before);
+    // Voltar para um tiro já registrado e pular de novo não apaga o tempo.
+    // Etapas: tiro 1, descanso, tiro 2, descanso → três vezes Voltar até o tiro 1.
+    s = previous(previous(previous(s, at + 7_000), at + 7_000), at + 7_000);
+    expect(currentStep(s)).toMatchObject({ kind: 'tempo', item: shuttle, set: 1 });
+    s = next(s, at + 30_000);
+    expect(s.log.find((l) => l.item === shuttle && l.set === 1)!.data).toEqual({ seconds: 12.4 });
+
+    const jump = prfPlan.items.findIndex((i) => i.exerciseId === 'prf-impulsao');
+    at += 20_000;
+    while (currentStep(s)!.item !== jump || currentStep(s)!.kind !== 'serie') {
+      at += 1000;
+      s = currentStep(s)!.kind === 'serie' ? logSet(s, { reps: 3 }, at) : next(s, at);
+    }
+    s = logSet(s, { reps: 1, meters: 1.95 }, (at += 1000));
+    expect(s.log.at(-1)!.data).toEqual({ reps: 1, meters: 1.95 });
+    const record = toRecord(s, at, 'encerrado');
+    expect(record.entries.find((e) => e.exerciseId === 'prf-impulsao')!.sets).toEqual([{ reps: 1, meters: 1.95 }]);
+    // A série de abdominal conta 1 min na estimativa (3 séries + 2 descansos de 1 min + preparo).
+    const abs = prfPlan.items.find((i) => i.exerciseId === 'prf-abdominal')!;
+    expect(abs.estSec).toBe(15 + 3 * 60 + 2 * 60);
   });
 
   it('limita o treino a 1 hora', () => {

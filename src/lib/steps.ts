@@ -10,6 +10,7 @@ export const LIMIT_WARNINGS_SEC = [50 * 60, 55 * 60];
 export const PREP_SEC: Record<Phase, number> = {
   aquecimento: 0,
   fascite: 15,
+  prf: 15,
   bracos: 15,
   alongamento: 0,
 };
@@ -36,6 +37,8 @@ export function isTimed(step: Step): step is TimedStep {
 export function serieWorkSec(item: PlanItem): number {
   const ex = getExercise(item.exerciseId);
   if (ex.kind !== 'reps' || !item.reps) return 0;
+  // Série com tempo fixo (ex.: 1 min de abdominal, 12 min de corrida).
+  if (ex.timeCap) return ex.timeCap * (item.sides?.length ?? 1);
   return item.reps[1] * (ex.secPerRep ?? DEFAULT_SEC_PER_REP) * (item.sides?.length ?? 1);
 }
 

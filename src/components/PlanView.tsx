@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Modal } from './Modal';
-import { PHASE_LABELS, getExercise } from '../data/exercises';
+import { getExercise, phaseLabel } from '../data/exercises';
 import { phasesOf, prescription } from '../lib/plan';
 import type { Exercise, Plan, PlanItem } from '../types';
 import { ExerciseInfo } from './ExerciseInfo';
@@ -46,7 +46,7 @@ export function PlanView({ plan }: { plan: Plan }) {
       {phasesOf(plan).map((ph) => (
         <section key={ph.phase} className={`phase phase-${ph.phase}`}>
           <div className="phase-head">
-            <h3>{PHASE_LABELS[ph.phase]}</h3>
+            <h3>{phaseLabel(ph.phase, plan.focus)}</h3>
             <span className="muted small">{minutes(ph.seconds)}</span>
           </div>
           <ul className="list">
