@@ -14,8 +14,10 @@ import {
   logSet,
   next,
   pause,
+  previous,
   resume,
   startSession,
+  stop,
   stepRemainingMs,
   stepsOf,
   tick,
@@ -133,10 +135,24 @@ describe('treino em andamento', () => {
       at += 1000;
       s = currentStep(s)!.kind === 'serie' ? logSet(s, { reps: 3 }, at) : next(s, at);
     }
+    // O cronômetro não termina sozinho: muito depois do limite estimado (20 s), continua esperando o "Parar".
+    expect(tick(s, at + 60_000).advanced).toBe(false);
     // O tiro durou 12,4 s: "Parar" registra esse tempo.
-    s = next(s, at + 12_400);
+    s = stop(s, at + 12_400);
     expect(s.log.at(-1)).toMatchObject({ item: shuttle, set: 1, data: { seconds: 12.4 } });
     expect(currentStep(s)).toMatchObject({ kind: 'descanso', seconds: 60 });
+    // No tiro seguinte, "Pular" (calcanhar doendo) segue sem registrar um tempo falso.
+    s = tick(s, (at += 12_400 + 61_000)).session;
+    expect(currentStep(s)).toMatchObject({ kind: 'tempo', item: shuttle, set: 2 });
+    const before = s.log.length;
+    s = next(s, at + 6_500);
+    expect(s.log.length).toBe(before);
+    // Voltar para um tiro já registrado e pular de novo não apaga o tempo.
+    // Etapas: tiro 1, descanso, tiro 2, descanso → três vezes Voltar até o tiro 1.
+    s = previous(previous(previous(s, at + 7_000), at + 7_000), at + 7_000);
+    expect(currentStep(s)).toMatchObject({ kind: 'tempo', item: shuttle, set: 1 });
+    s = next(s, at + 30_000);
+    expect(s.log.find((l) => l.item === shuttle && l.set === 1)!.data).toEqual({ seconds: 12.4 });
 
     const jump = prfPlan.items.findIndex((i) => i.exerciseId === 'prf-impulsao');
     at += 20_000;

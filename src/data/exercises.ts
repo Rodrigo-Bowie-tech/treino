@@ -1,4 +1,4 @@
-import type { Category, Equipment, Exercise, Phase, PrfGroup } from '../types';
+import type { Category, Equipment, Exercise, Focus, Phase, PrfGroup } from '../types';
 import { RETIRED } from './retired';
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -1182,6 +1182,7 @@ const PRF: Exercise[] = [
     sets: 4,
     reps: [3, 12],
     restSec: 120,
+    toFailure: true,
     countLabel: 'séries quase até a falha',
     taf: { masc: 'mín. 3 flexões', fem: '10 s em suspensão' },
     needs: 'Barra fixa (de porta, praça ou academia) e um banco ou cadeira para subir',
@@ -1199,23 +1200,23 @@ const PRF: Exercise[] = [
     id: 'prf-suspensao',
     name: 'Barra fixa: suspensão',
     category: 'prf',
-    kind: 'tempo',
+    kind: 'reps',
     group: 'fem',
-    seconds: 40,
     sets: 4,
+    reps: [1, 1],
+    secPerRep: 30,
     restSec: 120,
-    stopwatch: true,
-    best: 'max',
+    logSeconds: true,
     countLabel: 'séries quase até a falha',
     taf: { masc: 'mín. 3 flexões', fem: '10 s em suspensão' },
     needs: 'Barra fixa (de porta, praça ou academia) e um banco ou cadeira para subir',
     steps: [
       'Suba no banco e segure a barra com as palmas para a frente, na posição pedida no edital.',
-      'Tire os pés e fique em suspensão o máximo que conseguir, sem balançar.',
-      'Toque em Parar quando não aguentar mais: o tempo fica registrado. Faça cada série quase até a falha.',
-      'Volte ao banco para descer.',
+      'Tire os pés e fique em suspensão o máximo que conseguir, sem balançar. O app conta os segundos em voz alta.',
+      'Faça cada série quase até a falha. Volte ao banco para descer.',
+      'Já no chão, registre quantos segundos você segurou.',
     ],
-    tip: 'Meta do TAF 2021: 10 s. Quando passar de 40 s com folga, toque em +15 s para continuar.',
+    tip: 'Meta do TAF 2021: 10 s. Se o relógio começou antes de você subir, toque em "Zerar o tempo" ao tirar os pés.',
     caution: 'Desça pelo banco, sem pular, para proteger o calcanhar.',
     video: 'barra fixa feminina TAF suspensão',
   },
@@ -1233,10 +1234,10 @@ const PRF: Exercise[] = [
     taf: { masc: 'abaixo de 14 s', fem: 'confira no edital' },
     needs: 'Espaço plano com duas linhas a 9,14 m (a distância mais usada; confira no edital) e dois objetos pequenos',
     steps: [
-      'Saia de trás da linha de partida quando o app disser "Vai!".',
+      'Fique atrás da linha de partida e saia no bipe longo ("Vai!"): o cronômetro começa nele.',
       'Corra até a outra linha, pegue um objeto, volte e deixe-o atrás da linha de partida; busque o segundo e cruze a linha de partida correndo.',
       'Troque de direção rápido: baixe o corpo e firme o pé de fora.',
-      'Toque em Parar ao cruzar a linha: o tempo do tiro fica registrado. Descanse 1 min entre os tiros.',
+      'Toque em Parar ao cruzar a linha: o tempo do tiro fica registrado (Pular segue sem registrar). Descanse 1 min entre os tiros.',
     ],
     caution:
       'Tiros e trocas de direção forçam o calcanhar: use tênis, em piso firme e que não escorregue. Com dor da fascite, faça menos tiros.',
@@ -1249,8 +1250,9 @@ const PRF: Exercise[] = [
     kind: 'reps',
     sets: 5,
     reps: [1, 1],
-    secPerRep: 5,
-    restSec: 45,
+    // Saltar, medir com a trena e registrar.
+    secPerRep: 10,
+    restSec: 30,
     logDistance: true,
     distanceStep: 0.05,
     countLabel: 'saltos',
@@ -1273,7 +1275,7 @@ const PRF: Exercise[] = [
     sets: 3,
     reps: [8, 8],
     secPerRep: 3,
-    restSec: 60,
+    restSec: 45,
     steps: [
       'Pés na largura dos ombros.',
       'Agache até as coxas ficarem quase paralelas ao chão e salte o mais alto que puder, levando os braços para cima.',
@@ -1390,6 +1392,11 @@ export const PRF_TESTS: Record<PrfGroup, string[]> = {
 /** A corrida alterna a cada treino: 12 min contínuos no ritmo da prova, depois os tiros de 2 min. */
 export const PRF_RUNS = ['prf-corrida-12', 'prf-corrida-intervalada'];
 export const PRF_COOLDOWN = ['prf-caminhada', 'prf-alongamento'];
+/** Nome do bloco na tela: no treino da PRF, o alongamento final é a "volta à calma". */
+export function phaseLabel(phase: Phase, focus?: Focus): string {
+  return focus === 'prf' && phase === 'alongamento' ? 'Volta à calma' : PHASE_LABELS[phase];
+}
+
 /** Orientação geral do treino da PRF. */
 export const PRF_ADVICE =
   'Comece leve e aumente aos poucos; com dor ou algum problema de saúde, ajuste com um profissional de educação física.';

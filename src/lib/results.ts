@@ -38,7 +38,8 @@ export function bestOf(entry: SessionEntry): Best | undefined {
   if (load) return load;
   const reps = pick(entry.sets.map((s) => s.reps ?? 0), 'rep');
   if (reps) return reps;
-  // Cronômetro: o tempo de cada tiro (menor é melhor) ou de cada suspensão (maior é melhor).
+  // Cronômetro: o tempo de cada tiro (menor é melhor); suspensão: os segundos (maior é melhor).
   if (ex?.kind === 'tempo' && ex.stopwatch) return pick(entry.sets.map((s) => s.seconds ?? 0), 's', ex.best ?? 'max');
+  if (ex?.kind === 'reps' && ex.logSeconds) return pick(entry.sets.map((s) => s.seconds ?? 0), 's');
   return undefined;
 }

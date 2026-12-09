@@ -82,6 +82,10 @@ export interface RepsExercise extends BaseExercise {
   logDistance?: boolean;
   /** Passo do campo de distância, em metros. */
   distanceStep?: number;
+  /** Registra os segundos de cada série (ex.: suspensão na barra); o app conta o tempo em voz alta. */
+  logSeconds?: boolean;
+  /** Séries quase até a falha: a meta é o máximo, não uma faixa de repetições. */
+  toFailure?: boolean;
 }
 
 export type Exercise = TimedExercise | RepsExercise;
@@ -189,6 +193,10 @@ export interface PlanItem {
 export interface Target {
   reps?: number;
   load?: number;
+  /** Melhor distância da última vez (salto, corrida), para já vir preenchida. */
+  meters?: number;
+  /** Melhor tempo da última vez (suspensão), para já vir preenchido. */
+  seconds?: number;
   note: string;
 }
 

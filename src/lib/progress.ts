@@ -19,6 +19,9 @@ export function fmtMeters(m: number): string {
 }
 
 export function summarizeSets(sets: SetLog[]): string {
+  if (sets.length && sets.every((s) => s.reps == null && (s.seconds ?? 0) > 0)) {
+    return sets.map((s) => `${(s.seconds ?? 0).toLocaleString('pt-BR')} s`).join(', ');
+  }
   const meters = sets.map((s) => s.meters ?? 0).filter((m) => m > 0);
   if (meters.length) {
     const best = fmtMeters(Math.max(...meters));
@@ -41,11 +44,23 @@ export function suggestTarget(ex: RepsExercise, last: SessionEntry | undefined):
   const required = Math.max(1, Math.min(ex.sets, last?.planned ?? ex.sets));
   const sets = doneSets(last).slice(0, required);
 
+  // Suspensão: a meta é segurar mais que a melhor série da última vez.
+  if (ex.logSeconds) {
+    const best = Math.max(0, ...(last?.sets ?? []).map((s) => s.seconds ?? 0));
+    return {
+      reps: 1,
+      ...(best ? { seconds: best } : {}),
+      note: best
+        ? `Melhor série da última vez: ${best.toLocaleString('pt-BR')} s. Tente segurar mais, quase até a falha.`
+        : 'Primeira vez: segure o máximo que conseguir e, já no chão, registre os segundos.',
+    };
+  }
   // Salto ou corrida: a meta é passar a melhor marca da última vez.
   if (ex.logDistance) {
     const best = Math.max(0, ...doneSets(last).map((s) => s.meters ?? 0));
     return {
       reps: 1,
+      ...(best ? { meters: best } : {}),
       note: best
         ? `Melhor marca da última vez: ${fmtMeters(best)}. Tente passar dela.`
         : ex.timeCap
@@ -61,6 +76,18 @@ export function suggestTarget(ex: RepsExercise, last: SessionEntry | undefined):
       ? { reps: best + 1, note: `Melhor série da última vez: ${best} em ${time}. Meta: ${best + 1} ou mais, no ritmo da prova.` }
       : { reps: min, note: `Primeira vez: faça o máximo que conseguir em ${time}, no ritmo da prova, e registre.` };
   }
+
+  // Quase até a falha (barra fixa): a meta é o máximo, sem faixa de repetições.
+  if (ex.toFailure) {
+    if (!sets.length) return { reps: min, note: 'Faça cada série quase até a falha (pare quando sobrar 1 repetição) e registre quantas saíram.' };
+    const first = sets[0].reps ?? 0;
+    return {
+      reps: first + 1,
+      note: `Última vez: ${summarizeSets(sets)}. Quase até a falha: tente 1 a mais na primeira série.`,
+    };
+  }
+  // Número fixo de repetições, sem carga (ex.: 3 × 8 agachamentos com salto).
+  if (min === max && !ex.load) return { reps: max, note: `Faça ${ex.sets} × ${max} com boa técnica.` };
 
   if (!sets.length) {
     if (ex.bodyweightFirst) return { reps: max, note: `Primeira vez: sem peso extra, ${max} repetições bem lentas.` };

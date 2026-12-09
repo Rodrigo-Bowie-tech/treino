@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getExercise } from '../data/exercises';
 import type { RepsExercise, SessionEntry } from '../types';
-import { nextLoad, suggestTarget } from './progress';
+import { nextLoad, suggestTarget, summarizeSets } from './progress';
 
 const curl = getExercise('bi-rosca-direta') as RepsExercise;
 const dips = getExercise('tr-mergulho') as RepsExercise;
@@ -67,6 +67,26 @@ describe('progressão', () => {
     const t = suggestTarget(abs, { exerciseId: abs.id, phase: 'prf', sets: [{ reps: 33 }, { reps: 30 }, { reps: 28 }] });
     expect(t.reps).toBe(34);
     expect(t.note).toContain('33');
+  });
+
+  it('PRF: barra quase até a falha, suspensão em segundos e 3 × 8 fixo não falam em faixa de repetições', () => {
+    const pull = getExercise('prf-barra') as RepsExercise;
+    expect(suggestTarget(pull, undefined).note).toContain('quase até a falha');
+    const t = suggestTarget(pull, { exerciseId: pull.id, phase: 'prf', sets: [{ reps: 6 }, { reps: 5 }, { reps: 4 }, { reps: 4 }] });
+    expect(t.reps).toBe(7);
+    expect(t.note).toContain('6, 5, 4, 4');
+    expect(t.note).not.toContain('Meta:');
+    const hang = getExercise('prf-suspensao') as RepsExercise;
+    const h = suggestTarget(hang, { exerciseId: hang.id, phase: 'prf', sets: [{ seconds: 14 }, { seconds: 11 }] });
+    expect(h.seconds).toBe(14);
+    expect(h.note).toContain('14 s');
+    const squat = getExercise('prf-agachamento-salto') as RepsExercise;
+    expect(suggestTarget(squat, undefined).note).toBe('Faça 3 × 8 com boa técnica.');
+    expect(suggestTarget(squat, { exerciseId: squat.id, phase: 'prf', sets: [{ reps: 8 }, { reps: 8 }, { reps: 8 }] }).note).toBe('Faça 3 × 8 com boa técnica.');
+    expect(summarizeSets([{ seconds: 14 }, { seconds: 11.5 }])).toBe('14 s, 11,5 s');
+    // A distância já vem preenchida com a melhor marca.
+    const jump = getExercise('prf-impulsao') as RepsExercise;
+    expect(suggestTarget(jump, { exerciseId: jump.id, phase: 'prf', sets: [{ reps: 1, meters: 1.9 }, { reps: 1, meters: 2.05 }] }).meters).toBe(2.05);
   });
 
   it('sem carga, pede uma versão mais difícil ao chegar no máximo', () => {

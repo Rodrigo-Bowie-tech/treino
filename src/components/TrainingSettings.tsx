@@ -43,7 +43,7 @@ export function TrainingSettings({ value, onChange }: Props) {
         <span className="hint">
           Só braços: aquecimento curto (5 a 7 min), sem a fascite, e o resto do tempo de braço, com halteres e com o peso do
           corpo. Prova da PRF: treino para o TAF (barra fixa, shuttle run, impulsão, abdominal e corrida), com duração fixa de
-          cerca de 55 min. Dá para trocar a qualquer dia na tela inicial.
+          52 a 57 min. Dá para trocar a qualquer dia na tela inicial.
         </span>
       </div>
 

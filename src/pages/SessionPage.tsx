@@ -5,7 +5,7 @@ import { Modal } from '../components/Modal';
 import { useToasts } from '../components/Toasts';
 import { ExerciseInfo } from '../components/ExerciseInfo';
 import { PainScale } from '../components/PainScale';
-import { PHASE_LABELS, findExercise, getExercise } from '../data/exercises';
+import { findExercise, getExercise, phaseLabel } from '../data/exercises';
 import { bestOf } from '../lib/results';
 import { db, saveSession } from '../db';
 import { useProfile, useSettings } from '../hooks/data';
@@ -26,10 +26,12 @@ import {
   previous,
   restartStep,
   resume,
+  stop,
   stepDurationMs,
   stepElapsedMs,
   stepRemainingMs,
   stepsOf,
+  isStopwatch,
   tick,
   toRecord,
   type ActiveSession,
@@ -42,6 +44,12 @@ const PHASES: Phase[] = ['aquecimento', 'fascite', 'prf', 'bracos', 'alongamento
 function sideLabel(step: Step, item: PlanItem): string {
   if (step.kind !== 'tempo' || !step.side) return '';
   return getExercise(item.exerciseId).category === 'fascite' ? `Pé ${step.side}` : `Lado ${step.side}`;
+}
+
+/** A série registra outra coisa que não repetições (distância, segundos) ou não tem número fixo. */
+function countsSomethingElse(item: PlanItem): boolean {
+  const ex = getExercise(item.exerciseId);
+  return ex.kind === 'reps' && !!(ex.logDistance || ex.logSeconds || ex.toFailure);
 }
 
 /** Cronômetro: "12,4" (segundos com décimo) até 1 min; depois "1:05". */
@@ -70,17 +78,19 @@ function announcement(s: ActiveSession, step: Step): string {
       return `${ex.restLabel ?? 'Descanso'}, ${spokenDuration(step.seconds)}.`;
     case 'serie': {
       const set = item.sets > 1 ? `Série ${step.set} de ${item.sets}. ` : '';
-      // Série com tempo fixo (abdominal, corrida de 12 min): o relógio já começou.
-      if (ex.kind === 'reps' && ex.timeCap) return `${step.set === 1 ? `${ex.name}. ` : ''}${set}Valendo: ${spokenDuration(ex.timeCap)}.`;
+      // Série com tempo fixo (abdominal, corrida de 12 min): o relógio começa no bipe, então só "Valendo!".
+      if (ex.kind === 'reps' && ex.timeCap) return 'Valendo!';
       if (ex.kind === 'reps' && ex.logDistance) return `${step.set === 1 ? `${ex.name}. ` : ''}${set}Salte e registre a distância.`;
+      if (ex.kind === 'reps' && ex.logSeconds) return `${step.set === 1 ? `${ex.name}. ` : ''}${set}Segure o máximo que conseguir.`;
+      if (ex.kind === 'reps' && ex.toFailure) return `${step.set === 1 ? `${ex.name}. ` : ''}${set}Quase até a falha.`;
       const reps = item.target?.reps ?? item.reps?.[1];
       const load = item.target?.load ? `, com ${item.target.load.toLocaleString('pt-BR')} quilos` : '';
       // No bi-set os exercícios se alternam: diz o nome em toda série.
       return `${step.set === 1 || item.superset != null ? `${ex.name}. ` : ''}${set}${reps} repetições${load}${item.sides && item.sides.length > 1 ? ' com cada lado' : ''}.`;
     }
     case 'tempo': {
-      // Cronômetro (tiro do shuttle run, suspensão na barra): sai no "Vai!".
-      if (ex.kind === 'tempo' && ex.stopwatch) return `${step.set === 1 ? `${ex.name}. ` : ''}${step.set} de ${item.sets}. Vai!`;
+      // Cronômetro (tiro do shuttle run): começa no bipe, então só "Vai!" (o nome já veio antes).
+      if (ex.kind === 'tempo' && ex.stopwatch) return 'Vai!';
       const first = step.set === 1 && (!step.side || step.side === item.sides?.[0]);
       const side = sideLabel(step, item).toLowerCase();
       if (!first) return side ? `Agora, ${side}.` : `Série ${step.set}.`;
@@ -104,7 +114,8 @@ function Stepper({ label, value, onChange, step = 1, unit }: { label: string; va
           step={step}
           aria-label={label}
           value={Number.isFinite(value) ? value : ''}
-          onChange={(e) => onChange(Math.max(0, Number(e.target.value.replace(',', '.')) || 0))}
+          // Em campos de número inteiro (metros da corrida), "2.350" é dois mil trezentos e cinquenta.
+          onChange={(e) => onChange(Math.max(0, Number((step >= 1 ? e.target.value.replace(/\./g, '') : e.target.value).replace(',', '.')) || 0))}
         />
         {unit && <span className="muted">{unit}</span>}
         <button type="button" className="icon-btn" aria-label={`Aumentar ${label.toLowerCase()}`} onClick={() => onChange(Math.round((value + step) * 100) / 100)}>
@@ -132,6 +143,8 @@ export function SessionPage() {
   const [load, setLoad] = useState(0);
   const [meters, setMeters] = useState(0);
   const lastBeep = useRef('');
+  const capEndRef = useRef(-1);
+  const [secs, setSecs] = useState(0);
 
   const voiceOn = settings?.voice ?? true;
   const soundOn = settings?.sound ?? true;
@@ -199,18 +212,30 @@ export function SessionPage() {
       const capEx = getExercise(nextSession.plan.items[step.item].exerciseId);
       if (capEx.kind === 'reps' && capEx.timeCap) {
         const left = Math.ceil((capEx.timeCap * 1000 - stepElapsedMs(nextSession, now)) / 1000);
-        const key = `${nextSession.index}-cap-${left}`;
-        if (left >= 0 && left <= 3 && lastBeep.current !== key) {
-          lastBeep.current = key;
-          if (soundOn) beep(left === 0 ? 'longo' : 'curto');
-          if (left === 0) {
+        if (left <= 0) {
+          // Uma vez por série, mesmo que o relógio do navegador tenha atrasado (tela apagada).
+          if (capEndRef.current !== nextSession.index) {
+            capEndRef.current = nextSession.index;
+            if (soundOn) beep('longo');
             vibrate([200, 100, 200]);
             if (voiceOn) speak(capEx.logDistance ? 'Tempo! Registre a distância.' : 'Tempo! Registre as repetições.');
           }
+        } else if (left <= 3 && lastBeep.current !== `${nextSession.index}-cap-${left}`) {
+          lastBeep.current = `${nextSession.index}-cap-${left}`;
+          if (soundOn) beep('curto');
+        }
+      }
+      // Suspensão: conta os segundos em voz alta (de 5 em 5), já que as mãos estão na barra.
+      if (capEx.kind === 'reps' && capEx.logSeconds && voiceOn) {
+        const secs = Math.floor(stepElapsedMs(nextSession, now) / 1000);
+        const key = `${nextSession.index}-sec-${secs}`;
+        if (secs > 0 && secs % 5 === 0 && lastBeep.current !== key) {
+          lastBeep.current = key;
+          speak(String(secs));
         }
       }
     }
-    if (step && isTimed(step) && nextSession.pausedAt == null && soundOn) {
+    if (step && isTimed(step) && !isStopwatch(nextSession) && nextSession.pausedAt == null && soundOn) {
       const left = Math.ceil(stepRemainingMs(nextSession, now) / 1000);
       const key = `${nextSession.index}-${left}`;
       if (left >= 1 && left <= 3 && lastBeep.current !== key) {
@@ -232,7 +257,8 @@ export function SessionPage() {
       const prevSet = session.log.filter((l) => l.item === step.item && l.set < step.set).at(-1)?.data;
       setReps(logged?.reps ?? prevSet?.reps ?? item.target?.reps ?? item.reps?.[1] ?? 10);
       setLoad(logged?.load ?? prevSet?.load ?? item.target?.load ?? 0);
-      setMeters(logged?.meters ?? prevSet?.meters ?? 0);
+      setMeters(logged?.meters ?? prevSet?.meters ?? item.target?.meters ?? 0);
+      setSecs(logged?.seconds ?? prevSet?.seconds ?? item.target?.seconds ?? 0);
     }
     if (session.pausedAt != null) return;
     if (soundOn && session.index > 0) beep(step.kind === 'descanso' ? 'aviso' : 'longo');
@@ -281,6 +307,7 @@ export function SessionPage() {
       ? Math.max(0, Math.ceil((ex.timeCap * 1000 - stepElapsedMs(session, now)) / 1000))
       : undefined;
   const distance = step.kind === 'serie' && ex.kind === 'reps' && ex.logDistance ? (ex.distanceStep ?? 0.05) : 0;
+  const holdSec = step.kind === 'serie' && ex.kind === 'reps' && ex.logSeconds ? Math.floor(stepElapsedMs(session, now) / 1000) : undefined;
   const prfGroup = settings?.prfGroup ?? 'masc';
   const tafIndex = ex.taf?.[prfGroup];
   const tafText = tafIndex && step.kind !== 'descanso' ? `Índice do TAF 2021 (${prfGroup === 'fem' ? 'fem.' : 'masc.'}): ${tafIndex}` : '';
@@ -324,7 +351,7 @@ export function SessionPage() {
       <ol className="phase-strip" aria-label="Blocos do treino">
         {PHASES.filter((p) => session.plan.items.some((it) => it.phase === p)).map((p) => (
           <li key={p} aria-current={p === phase ? 'step' : undefined} className={PHASES.indexOf(p) < PHASES.indexOf(phase) ? 'done' : ''}>
-            {PHASE_LABELS[p]}
+            {phaseLabel(p, session.plan.focus)}
           </li>
         ))}
       </ol>
@@ -336,7 +363,7 @@ export function SessionPage() {
             <span>O treino termina e é salvo automaticamente ao completar 1 hora.</span>
             {nearLimit && (
               <button type="button" className="btn small" style={{ marginTop: 8, alignSelf: 'flex-start' }} onClick={() => act((s, t) => jumpToPhase(s, 'alongamento', t))}>
-                <StretchHorizontal size={16} aria-hidden /> Ir para o alongamento final
+                <StretchHorizontal size={16} aria-hidden /> Ir para {session.plan.focus === 'prf' ? 'a volta à calma' : 'o alongamento final'}
               </button>
             )}
           </div>
@@ -345,7 +372,7 @@ export function SessionPage() {
 
       <section className={`step-card kind-${step.kind}`} aria-live="polite">
         <p className="overline">
-          {PHASE_LABELS[phase]} · {posInPhase} de {phaseItems.length}
+          {phaseLabel(phase, session.plan.focus)} · {posInPhase} de {phaseItems.length}
         </p>
         <h1>{ex.name}</h1>
         <p className="step-sub">{setLabel(step, item)}</p>
@@ -364,22 +391,38 @@ export function SessionPage() {
             {step.kind === 'descanso' && nextItem && nextStep.kind === 'serie' && (
               <p className="muted center">
                 Próximo: {nextItem.superset != null ? `${getExercise(nextItem.exerciseId).name}, ` : ''}série {nextStep.set} de {nextItem.sets}
-                {nextItem.target?.reps ? ` · ${nextItem.target.reps} repetições` : ''}
+                {nextItem.target?.reps && !countsSomethingElse(nextItem) ? ` · ${nextItem.target.reps} repetições` : ''}
                 {nextItem.target?.load ? ` · ${fmtKg(nextItem.target.load)}` : ''}
               </p>
             )}
             <div className="btn-row center">
-              <button type="button" className="btn secondary" onClick={() => act((s) => addTime(s, 15))}>
-                <Plus size={18} aria-hidden /> 15 s
-              </button>
-              <button type="button" className="btn" onClick={() => act(next)}>
+              {!stopwatch && (
+                <button type="button" className="btn secondary" onClick={() => act((s) => addTime(s, 15))}>
+                  <Plus size={18} aria-hidden /> 15 s
+                </button>
+              )}
+              <button type="button" className={`btn${stopwatch ? ' big' : ''}`} onClick={() => act(stopwatch ? stop : next)}>
                 {stopwatch ? 'Parar' : step.kind === 'tempo' ? 'Concluir' : 'Começar já'} <ChevronRight size={18} aria-hidden />
               </button>
             </div>
-            {stopwatch && <p className="muted small center">Toque em Parar ao terminar: o tempo fica registrado.</p>}
+            {stopwatch && (
+              <p className="muted small center">Saia no bipe longo. Toque em Parar ao cruzar a linha: o tempo fica registrado.</p>
+            )}
           </>
         ) : (
           <>
+            {holdSec != null && (
+              <>
+                <div className="big-clock" role="timer" aria-label="Tempo segurando">
+                  {clock(holdSec)}
+                </div>
+                <div className="btn-row center">
+                  <button type="button" className="btn secondary small" onClick={() => act(restartStep)}>
+                    <RotateCcw size={16} aria-hidden /> Zerar o tempo
+                  </button>
+                </div>
+              </>
+            )}
             {capSec != null && (
               <>
                 <div className="big-clock" role="timer" aria-label="Tempo da série">
@@ -397,6 +440,8 @@ export function SessionPage() {
             <div className="steppers">
               {distance ? (
                 <Stepper label="Distância" unit="m" value={meters} onChange={setMeters} step={distance} />
+              ) : holdSec != null ? (
+                <Stepper label="Segundos" unit="s" value={secs} onChange={setSecs} />
               ) : (
                 <Stepper label="Repetições" value={reps} onChange={setReps} />
               )}
@@ -405,12 +450,23 @@ export function SessionPage() {
             <button
               type="button"
               className="btn block big"
-              disabled={distance ? meters <= 0 : reps <= 0}
+              disabled={distance ? meters <= 0 : holdSec != null ? secs <= 0 : reps <= 0}
               onClick={() =>
-                act((s, t) => logSet(s, distance ? { reps: 1, meters } : { reps, ...(load > 0 ? { load } : {}) }, t))
+                act((s, t) =>
+                  logSet(
+                    s,
+                    distance ? { reps: 1, meters } : holdSec != null ? { seconds: secs } : { reps, ...(load > 0 ? { load } : {}) },
+                    t,
+                  ),
+                )
               }
             >
-              <Check size={20} aria-hidden /> {distance ? `Registrar ${meters > 0 ? fmtMeters(meters) : 'a distância'}` : 'Concluir série'}
+              <Check size={20} aria-hidden />{' '}
+              {distance
+                ? `Registrar ${meters > 0 ? fmtMeters(meters) : 'a distância'}`
+                : holdSec != null
+                  ? `Registrar ${secs > 0 ? `${secs} s` : 'os segundos'}`
+                  : 'Concluir série'}
             </button>
           </>
         )}

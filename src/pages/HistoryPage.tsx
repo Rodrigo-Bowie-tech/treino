@@ -7,7 +7,7 @@ import { LineChart } from '../components/charts';
 import { formatDate, formatLongDate, formatShortDate, formatTime } from '../lib/dates';
 import { capitalize } from '../lib/format';
 import { PainScale } from '../components/PainScale';
-import { PHASE_LABELS, findExercise } from '../data/exercises';
+import { findExercise, phaseLabel } from '../data/exercises';
 import { db, deleteSession, saveSession } from '../db';
 import { useSessions } from '../hooks/data';
 import { clock } from '../lib/cues';
@@ -82,7 +82,7 @@ function SessionDetail({ session, onClose }: { session: SessionRecord; onClose: 
       </p>
       {phases.map((g) => (
         <section key={g.phase}>
-          <h3 className="section-title">{PHASE_LABELS[g.phase]}</h3>
+          <h3 className="section-title">{phaseLabel(g.phase, session.entries.some((e) => e.phase === 'prf') ? 'prf' : undefined)}</h3>
           <ul className="list">
             {g.entries.map((e) => (
               <li key={e.exerciseId} className="list-item static">
@@ -220,7 +220,8 @@ export function HistoryPage() {
             <ul className="list">
               {sessions.map((s) => {
                 const arms = s.entries.filter((e) => e.phase === 'bracos').length;
-                const prfTests = s.entries.filter((e) => e.phase === 'prf').length;
+                // Testes do TAF feitos (o agachamento com salto é só preparo para a impulsão).
+                const prfTests = s.entries.filter((e) => e.phase === 'prf' && findExercise(e.exerciseId)?.taf).length;
                 return (
                   <li key={s.id}>
                     <button type="button" className="list-item" onClick={() => setOpen(s)}>
