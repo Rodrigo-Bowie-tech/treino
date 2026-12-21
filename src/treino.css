@@ -537,3 +537,167 @@ details.how summary {
     font-size: 0.9rem;
   }
 }
+
+/* ——— Aba Corpo ——— */
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.segmented a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.segmented a.active {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.measure-form fieldset.card {
+  margin: 0;
+}
+
+.measure-form legend {
+  font-weight: 700;
+  padding: 0 4px;
+}
+
+.measure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 14px 16px;
+}
+
+.measure-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.measure-field .hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.hint.warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--warning-ink);
+}
+
+.how-measure summary,
+details.summary > summary,
+details.tips > summary,
+.field-group > summary {
+  cursor: pointer;
+  color: var(--accent-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.how-measure p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-table th,
+.summary-table td {
+  padding: 6px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.summary-table th:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.summary-table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.field-group {
+  margin-top: 6px;
+}
+
+.field-group .check-list {
+  margin-top: 6px;
+}
+
+.custom-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+
+@media (max-width: 420px) {
+  .custom-field-row {
+    grid-template-columns: minmax(0, 1fr) 80px;
+  }
+  .custom-field-row .btn {
+    grid-column: 1 / -1;
+  }
+}
+
+a.list-item {
+  color: inherit;
+  text-decoration: none;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.stats-grid .stat-label {
+  overflow-wrap: anywhere;
+}
+
+.stats-grid .stat-value {
+  font-size: 1.25rem;
+}
+
+.summary-table td small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.summary-table th:first-child {
+  min-width: 96px;
+}

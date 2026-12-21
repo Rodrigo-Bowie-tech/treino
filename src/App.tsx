@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Dumbbell, History, ListChecks, Settings } from 'lucide-react';
+import { Dumbbell, History, ListChecks, PersonStanding, Settings } from 'lucide-react';
 import { Avatar } from './components/PinField';
 import { db } from './db';
 import { ProfileContext, useCurrentProfileId, useProfiles } from './hooks/data';
@@ -10,6 +10,7 @@ import { SessionPage } from './pages/SessionPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ExercisesPage } from './pages/ExercisesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { BodyPage } from './pages/corpo/BodyPage';
 import { ConnectPage } from './pages/ConnectPage';
 import { LoginPage } from './pages/LoginPage';
 
@@ -68,6 +69,7 @@ export function App() {
   const links = [
     { to: '/', label: 'Treino', icon: Dumbbell, end: true },
     { to: '/historico', label: 'Histórico', icon: History },
+    { to: '/corpo', label: 'Corpo', icon: PersonStanding },
     { to: '/exercicios', label: 'Exercícios', icon: ListChecks },
     { to: '/ajustes', label: 'Ajustes', icon: Settings },
   ];
@@ -97,6 +99,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/sessao" element={<SessionPage />} />
             <Route path="/historico" element={<HistoryPage />} />
+            <Route path="/corpo/*" element={<BodyPage />} />
             <Route path="/exercicios" element={<ExercisesPage />} />
             <Route path="/ajustes" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

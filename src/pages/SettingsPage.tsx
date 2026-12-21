@@ -9,8 +9,10 @@ import { toDateKey } from '../lib/dates';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
 import { ProfileCard } from '../components/ProfileCard';
 import { SyncCard } from '../components/SyncCard';
+import { BodySettingsCard } from '../components/BodySettingsCard';
 import { TrainingSettings } from '../components/TrainingSettings';
-import { db, exportProfileDoc, importDoc } from '../db';
+import { db, exportProfileBackup, importBodyDoc, importDoc } from '../db';
+import { backupBodyDoc } from '../lib/bodySync';
 import { useEditableSettings, useProfile } from '../hooks/data';
 import { adoptLegacy, parseDoc } from '../lib/sync';
 import { requestSync } from '../lib/syncEngine';
@@ -43,15 +45,17 @@ export function SettingsPage() {
   if (!settings) return null;
 
   const exportBackup = async () => {
-    const doc = await exportProfileDoc(db, profile.id);
+    const doc = await exportProfileBackup(db, profile.id);
     const slug = profile.name.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'perfil';
     downloadFile(`treino-${slug}-${toDateKey(new Date())}.json`, JSON.stringify(doc, null, 2), 'application/json');
   };
 
   const importBackup = async (file: File) => {
     try {
-      const doc = adoptLegacy(parseDoc(await file.text()), profile.id, Date.now());
-      const changed = await importDoc(db, doc);
+      const text = await file.text();
+      const doc = adoptLegacy(parseDoc(text), profile.id, Date.now());
+      const body = backupBodyDoc(text);
+      const changed = (await importDoc(db, doc)) + (body ? await importBodyDoc(db, body) : 0);
       requestSync(0);
       notify({ title: 'Backup importado', body: changed ? `${changed} registro(s) atualizados.` : 'Nada novo: os dados já estavam aqui.' });
     } catch (e) {
@@ -71,6 +75,8 @@ export function SettingsPage() {
         <h2>Treino</h2>
         <TrainingSettings value={settings} onChange={(c) => changeSettings({ ...c, configured: true })} />
       </section>
+
+      <BodySettingsCard />
 
       <section className="card">
         <h2>Durante o treino</h2>

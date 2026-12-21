@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, saveSettings, withDefaults } from '../db';
+import { db, saveBodySettings, saveSettings, withBodyDefaults, withDefaults } from '../db';
 import { getSyncStatus, subscribeSyncStatus, type SyncStatus } from '../lib/syncEngine';
 import { getCurrentProfileId, liveProfiles, subscribeCurrentProfile } from '../lib/profiles';
 import { liveSessions } from '../lib/progress';
-import type { Profile, SessionRecord, Settings } from '../types';
+import type { BodySettings, MeasureRecord, Profile, SessionRecord, Settings } from '../types';
+import { liveMeasures } from '../lib/body';
 
 /* ——— Perfis ——— */
 
@@ -74,4 +75,40 @@ export function useSessions(): SessionRecord[] | undefined {
 
 export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(subscribeSyncStatus, getSyncStatus);
+}
+
+/* ——— Corpo: medidas e ajustes ——— */
+
+/** Ajustes do corpo do perfil; `undefined` enquanto carrega. */
+export function useBodySettings(): BodySettings | undefined {
+  const { id } = useProfile();
+  const row = useLiveQuery(async () => (await db.bodySettings.get(id)) ?? null, [id]);
+  return row === undefined ? undefined : withBodyDefaults(id, row ?? undefined);
+}
+
+/** Como useEditableSettings, para os ajustes do corpo. */
+export function useEditableBodySettings(): [BodySettings | undefined, (changes: Partial<BodySettings>) => void] {
+  const { id } = useProfile();
+  const stored = useBodySettings();
+  const [local, setLocal] = useState<BodySettings>();
+  const version = stored && `${stored.id}:${stored.updatedAt}`;
+  useEffect(() => {
+    if (stored) setLocal(stored);
+    // Só quando o registro salvo muda.
+  }, [version]);
+  const change = useCallback(
+    (changes: Partial<BodySettings>) => {
+      setLocal((l) => (l && l.id === id ? { ...l, ...changes } : l));
+      void saveBodySettings(db, id, changes);
+    },
+    [id],
+  );
+  return [local?.id === id ? local : stored, change];
+}
+
+/** Medições válidas do perfil, da mais antiga para a mais nova; `undefined` enquanto carrega. */
+export function useMeasures(): MeasureRecord[] | undefined {
+  const { id } = useProfile();
+  const all = useLiveQuery(() => db.measures.where('profileId').equals(id).toArray(), [id]);
+  return all && liveMeasures(all);
 }
