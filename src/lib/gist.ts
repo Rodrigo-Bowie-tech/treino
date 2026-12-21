@@ -1,4 +1,5 @@
 import { SYNC_FILE, parseDoc, type SyncDoc } from './sync';
+import { BODY_FILE, parseBodyDoc, type BodyDoc } from './bodySync';
 
 /**
  * Sincronização pelo GitHub: os dados ficam num arquivo dentro de uma gist
@@ -77,16 +78,50 @@ export async function findGist(token: string): Promise<string | undefined> {
   return undefined;
 }
 
-export async function createGist(token: string, doc: SyncDoc): Promise<string> {
+/** Arquivos da gist a gravar: só os informados (a gist mantém os outros como estão). */
+export interface GistFiles {
+  doc?: SyncDoc;
+  body?: BodyDoc;
+}
+
+function filesPayload({ doc, body }: GistFiles): Record<string, { content: string }> {
+  const files: Record<string, { content: string }> = {};
+  if (doc) files[SYNC_FILE] = { content: JSON.stringify(doc) };
+  if (body) files[BODY_FILE] = { content: JSON.stringify(body) };
+  return files;
+}
+
+export async function createGist(token: string, doc: SyncDoc, body?: BodyDoc): Promise<string> {
   const gist = await request<Gist>(token, '/gists', {
     method: 'POST',
-    body: JSON.stringify({ description: DESCRIPTION, public: false, files: { [SYNC_FILE]: { content: JSON.stringify(doc) } } }),
+    body: JSON.stringify({ description: DESCRIPTION, public: false, files: filesPayload({ doc, body }) }),
   });
   return gist.id;
 }
 
-/** Lê os dados da gist. `missing` indica que a gist (ou o arquivo) não existe mais. */
-export async function readGist(token: string, gistId: string): Promise<{ doc?: SyncDoc; missing: boolean }> {
+/**
+ * Conteúdo completo de um arquivo. Acima de 1 MB a API entrega o arquivo
+ * cortado (`truncated`) e o conteúdo inteiro fica no `raw_url`.
+ */
+async function fileText(file: GistFile): Promise<string> {
+  if (!file.truncated) return file.content ?? '';
+  if (!file.raw_url) throw new SyncError('Os dados sincronizados estão grandes demais para ler.');
+  let res: Response;
+  try {
+    res = await fetch(file.raw_url, { cache: 'no-store' });
+  } catch {
+    throw new SyncError('Sem conexão com o GitHub. Verifique a internet.');
+  }
+  if (!res.ok) throw new SyncError(`O GitHub respondeu com erro (${res.status}). Tente de novo mais tarde.`, res.status);
+  return res.text();
+}
+
+/**
+ * Lê os dados da gist. `missing` indica que a gist (ou o arquivo dos treinos)
+ * não existe mais. `body` (medidas e alimentação) fica vazio enquanto nenhum
+ * aparelho com a versão nova tiver gravado o segundo arquivo.
+ */
+export async function readGist(token: string, gistId: string): Promise<{ doc?: SyncDoc; body?: BodyDoc; missing: boolean }> {
   let gist: Gist;
   try {
     gist = await request<Gist>(token, `/gists/${gistId}`);
@@ -96,24 +131,21 @@ export async function readGist(token: string, gistId: string): Promise<{ doc?: S
   }
   const file = gist.files?.[SYNC_FILE];
   if (!file) return { missing: true };
-  let text = file.content ?? '';
-  if (file.truncated && file.raw_url) {
-    try {
-      text = await (await fetch(file.raw_url, { cache: 'no-store' })).text();
-    } catch {
-      throw new SyncError('Sem conexão com o GitHub. Verifique a internet.');
-    }
-  }
+  const bodyFile = gist.files?.[BODY_FILE];
+  const [text, bodyText] = await Promise.all([fileText(file), bodyFile ? fileText(bodyFile) : undefined]);
   try {
-    return { doc: parseDoc(text), missing: false };
+    return { doc: parseDoc(text), body: bodyText != null ? parseBodyDoc(bodyText) : undefined, missing: false };
   } catch (e) {
     throw new SyncError(`Os dados sincronizados estão corrompidos: ${(e as Error).message}`);
   }
 }
 
-export async function writeGist(token: string, gistId: string, doc: SyncDoc): Promise<void> {
+/** Grava os arquivos informados (os outros arquivos da gist ficam como estão). */
+export async function writeGist(token: string, gistId: string, files: GistFiles): Promise<void> {
+  const payload = filesPayload(files);
+  if (!Object.keys(payload).length) return;
   await request<Gist>(token, `/gists/${gistId}`, {
     method: 'PATCH',
-    body: JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(doc) } } }),
+    body: JSON.stringify({ files: payload }),
   });
 }

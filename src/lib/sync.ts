@@ -100,7 +100,7 @@ export function adoptLegacy(doc: SyncDoc, profileId: string, now: number): SyncD
 }
 
 /** Junta duas listas de registros pelo id, ficando com a versão mais nova de cada um. */
-function mergeById<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] {
+export function mergeById<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] {
   const byId = new Map<string, T>();
   for (const r of [...a, ...b]) {
     if (isNewer(r, byId.get(r.id))) byId.set(r.id, r);
@@ -108,7 +108,7 @@ function mergeById<T extends { id: string; updatedAt: number }>(a: T[], b: T[]):
   return [...byId.values()];
 }
 
-const byIdOrder = (x: { id: string }, y: { id: string }) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+export const byIdOrder = (x: { id: string }, y: { id: string }) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
 
 /** Junta dois conjuntos de dados registro a registro (exclusões incluídas). */
 export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
