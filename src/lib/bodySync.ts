@@ -1,5 +1,6 @@
 import type { BodySettings, FoodEntry, FoodFavorite, MeasureRecord } from '../types';
 import { byIdOrder, mergeById, stableStringify } from './sync';
+import { isDateKey } from './dates';
 
 /**
  * Segundo arquivo da gist, com as medidas, a alimentação e os ajustes delas.
@@ -24,21 +25,19 @@ export function emptyBodyDoc(): BodyDoc {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-/** Valida o mínimo de cada registro (id, dono, data e updatedAt); campos novos de versões futuras passam. */
+/**
+ * Os registros válidos da lista (id, dono, data e updatedAt; campos novos de
+ * versões futuras passam). Um registro inválido é ignorado, e não trava a
+ * sincronização de todos os aparelhos.
+ */
 function list<T>(raw: unknown, what: string, check: (r: Record<string, unknown>) => boolean): T[] {
   if (raw == null) return [];
   if (!Array.isArray(raw)) throw new Error(`Os dados de ${what} estão em formato inválido.`);
-  for (const r of raw) {
-    if (!isObj(r) || typeof r.id !== 'string' || typeof r.updatedAt !== 'number' || !check(r)) {
-      throw new Error(`Há ${what} com dados inválidos.`);
-    }
-  }
-  return raw as T[];
+  return raw.filter((r) => isObj(r) && typeof r.id === 'string' && typeof r.updatedAt === 'number' && check(r)) as T[];
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const owned = (r: Record<string, unknown>) => typeof r.profileId === 'string';
-const dated = (r: Record<string, unknown>) => owned(r) && typeof r.date === 'string' && DATE_RE.test(r.date);
+const dated = (r: Record<string, unknown>) => owned(r) && typeof r.date === 'string' && isDateKey(r.date);
 
 /** Lê o conteúdo de um BodyDoc (aceita o objeto já convertido do JSON). */
 export function bodyDocFrom(parsed: unknown): BodyDoc {

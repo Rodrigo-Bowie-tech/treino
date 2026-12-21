@@ -3,6 +3,7 @@ import type { BodySettings, FoodEntry, FoodFavorite, MeasureRecord, Profile, Ses
 import { hashPin } from './lib/profiles';
 import { isNewer, type SyncDoc } from './lib/sync';
 import { profileBodyDoc, type BodyDoc } from './lib/bodySync';
+import { isDateKey } from './lib/dates';
 
 export class TreinoDB extends Dexie {
   sessions!: EntityTable<SessionRecord, 'id'>;
@@ -74,9 +75,13 @@ function emitLocalChange(): void {
   changeListeners.forEach((l) => l());
 }
 
+// Ler e gravar na mesma transação: duas alterações quase juntas (ex.: sair de um campo e marcar uma
+// opção no mesmo toque) não apagam uma à outra.
 export async function saveSettings(target: TreinoDB, profileId: string, changes: Partial<Settings>): Promise<void> {
-  const current = withDefaults(profileId, await target.settings.get(profileId));
-  await target.settings.put({ ...current, ...changes, id: profileId, updatedAt: Date.now() });
+  await target.transaction('rw', target.settings, async () => {
+    const current = withDefaults(profileId, await target.settings.get(profileId));
+    await target.settings.put({ ...current, ...changes, id: profileId, updatedAt: Date.now() });
+  });
   emitLocalChange();
 }
 
@@ -104,12 +109,15 @@ export function withBodyDefaults(profileId: string, settings: BodySettings | und
 }
 
 export async function saveBodySettings(target: TreinoDB, profileId: string, changes: Partial<BodySettings>): Promise<void> {
-  const current = withBodyDefaults(profileId, await target.bodySettings.get(profileId));
-  await target.bodySettings.put({ ...current, ...changes, id: profileId, deleted: undefined, updatedAt: Date.now() });
+  await target.transaction('rw', target.bodySettings, async () => {
+    const current = withBodyDefaults(profileId, await target.bodySettings.get(profileId));
+    await target.bodySettings.put({ ...current, ...changes, id: profileId, deleted: undefined, updatedAt: Date.now() });
+  });
   emitLocalChange();
 }
 
 export async function saveMeasure(target: TreinoDB, record: MeasureRecord): Promise<void> {
+  if (!isDateKey(record.date)) throw new Error('Data inválida.');
   await target.measures.put({ ...record, updatedAt: Date.now() });
   emitLocalChange();
 }
@@ -145,6 +153,7 @@ export async function deleteMeasure(target: TreinoDB, id: string): Promise<void>
 /** Salva um ou mais itens (ex.: os de uma refeição repetida de outro dia). */
 export async function saveFoodEntries(target: TreinoDB, entries: FoodEntry[]): Promise<void> {
   if (!entries.length) return;
+  if (entries.some((e) => !isDateKey(e.date))) throw new Error('Data inválida.');
   const now = Date.now();
   await target.foodEntries.bulkPut(entries.map((e) => ({ ...e, updatedAt: now })));
   emitLocalChange();

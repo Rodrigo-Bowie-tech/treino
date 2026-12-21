@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MEASURE_FIELDS, measureField, outOfRange, visibleFields } from '../data/measures';
 import type { MeasureRecord } from '../types';
+import { isDateKey, toDateKey } from './dates';
 import {
   bmi,
   changeOf,
   estimateSeries,
   estimates,
   fmtDelta,
+  fmtInput,
   inPeriod,
   navyBodyFat,
   parseDecimal,
@@ -31,6 +33,25 @@ describe('números digitados', () => {
     expect(parseDecimal(' 38.5 ')).toBe(38.5);
     expect(parseDecimal('')).toBeUndefined();
     expect(parseDecimal('abc')).toBeUndefined();
+  });
+
+  it('entende o ponto de milhar e devolve aos campos sem ele (sem corromper 1.000 ou mais)', () => {
+    expect(parseDecimal('1.200')).toBe(1200);
+    expect(parseDecimal('12.500')).toBe(12500);
+    expect(parseDecimal('1.234,5')).toBe(1234.5);
+    expect(parseDecimal('82.4')).toBe(82.4);
+    expect(parseDecimal('0.125')).toBe(0.125);
+    expect(fmtInput(1170)).toBe('1170');
+    expect(fmtInput(0.25)).toBe('0,25');
+    for (const n of [1170, 2000, 2759, 0.25, 82.4, 1000, 38.55]) expect(parseDecimal(fmtInput(n))).toBe(n);
+  });
+
+  it('datas sempre no formato AAAA-MM-DD', () => {
+    expect(toDateKey(new Date(202, 3, 30))).toBe('0202-04-30');
+    expect(isDateKey('2026-12-21')).toBe(true);
+    expect(isDateKey('0202-04-30')).toBe(false);
+    expect(isDateKey('202-04-30')).toBe(false);
+    expect(isDateKey('2026-02-30')).toBe(false);
   });
 
   it('mostra a variação com sinal', () => {

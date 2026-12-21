@@ -1,10 +1,20 @@
 import type { BodySettings, MeasureRecord, Sex } from '../types';
 import { addDaysKey } from './dates';
 
-/** Lê um número digitado em pt-BR ("82,4" ou "82.4"); vazio ou inválido = undefined. */
+/**
+ * Lê um número digitado em pt-BR: "82,4", "82.4", "1.200" (mil e duzentos) ou
+ * "1.234,5". Vazio ou inválido = undefined.
+ */
 export function parseDecimal(text: string): number | undefined {
-  const t = text.trim().replace(/\s/g, '').replace(',', '.');
+  let t = text.trim().replace(/\s/g, '');
   if (!t) return undefined;
+  if (t.includes(',')) {
+    // Com vírgula, os pontos são separadores de milhar.
+    t = t.replace(/\./g, '').replace(',', '.');
+  } else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) {
+    // "1.200", "12.500": ponto de milhar (um decimal com 3 casas e sem zero à esquerda é raro aqui).
+    t = t.replace(/\./g, '');
+  }
   const n = Number(t);
   return Number.isFinite(n) ? n : undefined;
 }
@@ -12,6 +22,11 @@ export function parseDecimal(text: string): number | undefined {
 /** "82,4" (no máximo `digits` casas decimais). */
 export function fmtNum(n: number, digits = 1): string {
   return n.toLocaleString('pt-BR', { maximumFractionDigits: digits });
+}
+
+/** Número para pôr num campo de texto: sem ponto de milhar ("1170", "0,25"), para ser lido de volta igual. */
+export function fmtInput(n: number, digits = 3): string {
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: digits, useGrouping: false });
 }
 
 /** "+1,2" / "−0,5" / "0". */

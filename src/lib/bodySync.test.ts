@@ -43,9 +43,10 @@ describe('junção das medidas', () => {
   it('valida os dados lidos', () => {
     expect(() => parseBodyDoc('{')).toThrow('JSON');
     expect(() => parseBodyDoc(JSON.stringify({ app: 'treino' }))).toThrow('não são das medidas');
-    expect(() => parseBodyDoc(JSON.stringify({ ...emptyBodyDoc(), measures: [{ id: 'a', updatedAt: 1, profileId: 'p1', date: '01/12/2026', values: {} }] }))).toThrow(
-      'medidas',
-    );
+    // Um registro inválido (ex.: data fora do formato) é ignorado: não trava a sincronização de todos os aparelhos.
+    const bad = { id: 'ruim', updatedAt: 1, profileId: 'p1', date: '202-04-30', values: {} };
+    expect(parseBodyDoc(JSON.stringify({ ...emptyBodyDoc(), measures: [bad, measure('a', 1)] })).measures.map((m) => m.id)).toEqual(['a']);
+    expect(() => parseBodyDoc(JSON.stringify({ ...emptyBodyDoc(), measures: 'x' }))).toThrow('formato inválido');
     // Campos novos de versões futuras passam.
     const future = { ...emptyBodyDoc(), measures: [{ ...measure('a', 1), novo: true }], outraLista: [] };
     expect(parseBodyDoc(JSON.stringify(future)).measures).toHaveLength(1);
@@ -198,6 +199,19 @@ describe('sincronização das medidas (segundo arquivo da gist)', () => {
     await saveMeasure(d, measure('a', 0));
     const { gistId } = await syncOnce(d, { ...config, gistId: 'sumiu' });
     expect(gh.bodyFile(gistId)?.measures).toHaveLength(1);
+  });
+});
+
+describe('ajustes do corpo', () => {
+  it('duas alterações quase juntas não apagam uma à outra', async () => {
+    const d = new TreinoDB('corpo-concorrente');
+    await Promise.all([saveBodySettings(d, 'p1', { heightCm: 165 }), saveBodySettings(d, 'p1', { skinfolds: true })]);
+    expect(await d.bodySettings.get('p1')).toMatchObject({ heightCm: 165, skinfolds: true });
+  });
+
+  it('não salva medição com data inválida', async () => {
+    const d = new TreinoDB('corpo-data');
+    await expect(saveMeasure(d, measure('a', 0, { date: '202-04-30' }))).rejects.toThrow('Data inválida');
   });
 });
 

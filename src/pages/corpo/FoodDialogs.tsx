@@ -5,7 +5,7 @@ import { useToasts } from '../../components/Toasts';
 import type { TableFood } from '../../data/foods';
 import { db, deleteFavorite, deleteFoodEntry, saveFavorite, saveFoodEntries } from '../../db';
 import { useFavorites, useFoodEntries } from '../../hooks/data';
-import { fmtNum, parseDecimal } from '../../lib/body';
+import { fmtInput, fmtNum, parseDecimal } from '../../lib/body';
 import { formatDate } from '../../lib/dates';
 import { MEAL_LABELS, MEAL_ORDER, UNIT_LABELS, entriesOn, scaleFood, searchFoods, parseManual, type ManualValues, type ParsedManual } from '../../lib/food';
 import type { FoodEntry, FoodFavorite, FoodUnit, Meal, Nutrients } from '../../types';
@@ -39,7 +39,7 @@ function MealSelect({ value, onChange, label = 'Refeição' }: { value: Meal; on
 /* ——— Formulário manual (também usado para editar) ——— */
 
 
-const toText = (n: number | undefined) => (n == null ? '' : fmtNum(n, 1));
+const toText = (n: number | undefined) => (n == null ? '' : fmtInput(n));
 
 function manualFrom(item?: Partial<FoodEntry>): ManualValues {
   return {
@@ -138,7 +138,7 @@ function AddFoodBody({ onClose, date, profileId, initialMeal }: { onClose: () =>
   const add = async (item: ParsedManual, source: FoodEntry['source']) => {
     const entry: FoodEntry = { ...item, id: crypto.randomUUID(), profileId, date, meal, source, updatedAt: 0 };
     await saveFoodEntries(db, [entry]);
-    if (asFavorite) {
+    if (asFavorite && source !== 'favorito') {
       await saveFavorite(db, { ...item, id: crypto.randomUUID(), profileId, updatedAt: 0 });
     }
     notify({ title: `Adicionado: ${item.name}`, body: MEAL_LABELS[meal] });
@@ -336,6 +336,7 @@ function EditFoodBody({ entry, onClose }: { entry: FoodEntry; onClose: () => voi
     >
       <MealSelect value={meal} onChange={setMeal} />
       <ManualFields values={values} onChange={(v) => (setValues(v), setError(''))} />
+      <p className="muted small">Ao mudar a quantidade, ajuste também as calorias e os macros.</p>
       <label className="check">
         <input type="checkbox" checked={asFavorite} onChange={(e) => setAsFavorite(e.target.checked)} /> Salvar nos favoritos
       </label>

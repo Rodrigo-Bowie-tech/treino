@@ -6,8 +6,8 @@ import { useToasts } from '../../components/Toasts';
 import { MEASURE_GROUP_LABELS, MEASURE_TIPS, measureField, outOfRange, visibleFields, type MeasureField, type MeasureGroup } from '../../data/measures';
 import { db, deleteMeasure, saveMeasure } from '../../db';
 import { useBodySettings, useMeasures, useProfile } from '../../hooks/data';
-import { fmtNum, parseDecimal } from '../../lib/body';
-import { formatDate, todayKey } from '../../lib/dates';
+import { fmtInput, fmtNum, parseDecimal } from '../../lib/body';
+import { formatDate, isDateKey, todayKey } from '../../lib/dates';
 import type { MeasureRecord } from '../../types';
 
 const GROUP_ORDER: MeasureGroup[] = ['peso', 'tronco', 'bracos', 'pernas', 'dobras', 'outras'];
@@ -129,7 +129,7 @@ function Form({
 }) {
   const [date, setDate] = useState(editing?.date ?? todayKey());
   const [texts, setTexts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(editing?.values ?? {}).map(([k, v]) => [k, fmtNum(v, 2)])),
+    Object.fromEntries(Object.entries(editing?.values ?? {}).map(([k, v]) => [k, fmtInput(v)])),
   );
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [error, setError] = useState('');
@@ -151,7 +151,7 @@ function Form({
       setError('Preencha pelo menos uma medida.');
       return;
     }
-    if (!date) {
+    if (!isDateKey(date)) {
       setError('Escolha a data.');
       return;
     }

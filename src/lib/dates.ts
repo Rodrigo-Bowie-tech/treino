@@ -2,7 +2,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** "AAAA-MM-DD" no fuso local. */
 export function toDateKey(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${String(d.getFullYear()).padStart(4, '0')}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Data "AAAA-MM-DD" válida e plausível (o seletor de data pode passar por "0202-…" enquanto se digita o ano). */
+export function isDateKey(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const year = Number(s.slice(0, 4));
+  return year >= 1900 && year <= 2200 && toDateKey(parseDateKey(s)) === s;
 }
 
 /** "AAAA-MM-DDTHH:mm" no fuso local (formato do input datetime-local). */

@@ -4,8 +4,8 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Plus, Utensils } from '
 import { BarChart, LineChart } from '../../components/charts';
 import { Meter } from '../../components/Meter';
 import { useBodySettings, useEditableBodySettings, useFoodEntries, useMeasures, useProfile } from '../../hooks/data';
-import { estimateSeries, fmtNum, inPeriod, parseDecimal, seriesOf, valuesOn } from '../../lib/body';
-import { addDaysKey, ageOn, formatLongDate, formatShortDate, parseDateKey, todayKey } from '../../lib/dates';
+import { estimateSeries, fmtInput, fmtNum, inPeriod, parseDecimal, seriesOf, valuesOn } from '../../lib/body';
+import { addDaysKey, ageOn, formatLongDate, formatShortDate, isDateKey, parseDateKey, todayKey } from '../../lib/dates';
 import {
   MEAL_LABELS,
   MEAL_ORDER,
@@ -148,7 +148,7 @@ function GoalsCard({ estimate }: { estimate: EnergyEstimate }) {
       <div className="input-suffix">
         <input
           inputMode="decimal"
-          value={texts[key] ?? (goals[key] != null ? fmtNum(goals[key]!, 0) : '')}
+          value={texts[key] ?? (goals[key] != null ? fmtInput(goals[key]!, 0) : '')}
           onChange={(e) => setTexts((t) => ({ ...t, [key]: e.target.value }))}
           onBlur={() => {
             const text = texts[key];
@@ -348,7 +348,7 @@ export function FoodPage() {
         </button>
         <label className="day-pick">
           <span>{dayLabel}</span>
-          <input type="date" aria-label="Escolher o dia" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <input type="date" aria-label="Escolher o dia" value={date} max={today} onChange={(e) => isDateKey(e.target.value) && setDate(e.target.value)} />
         </label>
         <button type="button" className="icon-btn" aria-label="Próximo dia" disabled={date >= today} onClick={() => setDate(addDaysKey(date, 1))}>
           <ChevronRight size={20} />

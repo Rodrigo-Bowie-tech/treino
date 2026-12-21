@@ -138,6 +138,11 @@ describe('alimentação na sincronização e no perfil', () => {
     expect(mergeBodyDocs(merged, { ...emptyBodyDoc(), foodEntries: [deleted] }).foodEntries.find((e) => e.id === 'a')?.deleted).toBe(true);
   });
 
+  it('não salva item com data inválida', async () => {
+    const d = new TreinoDB('comida-data');
+    await expect(saveFoodEntries(d, [item('a', '202-04-30', 100)])).rejects.toThrow('Data inválida');
+  });
+
   it('excluir item, favorito ou o perfil deixa só o marcador', async () => {
     const d = new TreinoDB('comida-excluir');
     const p = await createProfile(d, 'Bia', '1234');
