@@ -140,6 +140,35 @@ export async function deleteMeasure(target: TreinoDB, id: string): Promise<void>
   emitLocalChange();
 }
 
+/* ——— Alimentação ——— */
+
+/** Salva um ou mais itens (ex.: os de uma refeição repetida de outro dia). */
+export async function saveFoodEntries(target: TreinoDB, entries: FoodEntry[]): Promise<void> {
+  if (!entries.length) return;
+  const now = Date.now();
+  await target.foodEntries.bulkPut(entries.map((e) => ({ ...e, updatedAt: now })));
+  emitLocalChange();
+}
+
+export async function deleteFoodEntry(target: TreinoDB, id: string): Promise<void> {
+  const current = await target.foodEntries.get(id);
+  if (!current) return;
+  await target.foodEntries.put(foodTombstone(current, Date.now()));
+  emitLocalChange();
+}
+
+export async function saveFavorite(target: TreinoDB, favorite: FoodFavorite): Promise<void> {
+  await target.foodFavorites.put({ ...favorite, updatedAt: Date.now() });
+  emitLocalChange();
+}
+
+export async function deleteFavorite(target: TreinoDB, id: string): Promise<void> {
+  const current = await target.foodFavorites.get(id);
+  if (!current) return;
+  await target.foodFavorites.put(foodTombstone(current, Date.now()));
+  emitLocalChange();
+}
+
 /* ——— Perfis ——— */
 
 export async function createProfile(target: TreinoDB, name: string, pin: string): Promise<Profile> {

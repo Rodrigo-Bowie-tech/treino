@@ -4,7 +4,7 @@ import { db, saveBodySettings, saveSettings, withBodyDefaults, withDefaults } fr
 import { getSyncStatus, subscribeSyncStatus, type SyncStatus } from '../lib/syncEngine';
 import { getCurrentProfileId, liveProfiles, subscribeCurrentProfile } from '../lib/profiles';
 import { liveSessions } from '../lib/progress';
-import type { BodySettings, MeasureRecord, Profile, SessionRecord, Settings } from '../types';
+import type { BodySettings, FoodEntry, FoodFavorite, MeasureRecord, Profile, SessionRecord, Settings } from '../types';
 import { liveMeasures } from '../lib/body';
 
 /* ——— Perfis ——— */
@@ -111,4 +111,20 @@ export function useMeasures(): MeasureRecord[] | undefined {
   const { id } = useProfile();
   const all = useLiveQuery(() => db.measures.where('profileId').equals(id).toArray(), [id]);
   return all && liveMeasures(all);
+}
+
+/* ——— Alimentação ——— */
+
+/** Itens da alimentação do perfil (sem os excluídos); `undefined` enquanto carrega. */
+export function useFoodEntries(): FoodEntry[] | undefined {
+  const { id } = useProfile();
+  const all = useLiveQuery(() => db.foodEntries.where('profileId').equals(id).toArray(), [id]);
+  return all && all.filter((e) => !e.deleted);
+}
+
+/** Favoritos do perfil, por nome; `undefined` enquanto carrega. */
+export function useFavorites(): FoodFavorite[] | undefined {
+  const { id } = useProfile();
+  const all = useLiveQuery(() => db.foodFavorites.where('profileId').equals(id).toArray(), [id]);
+  return all && all.filter((f) => !f.deleted).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
