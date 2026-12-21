@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Utensils } from 'lucide-react';
-import { EmptyState } from '../../components/EmptyState';
-import { BodyHeader, lastBodyTab } from './BodyHeader';
+import { lastBodyTab } from './BodyHeader';
+import { FoodPage } from './FoodPage';
 import { MeasuresPage } from './MeasuresPage';
 import { MeasureFormPage } from './MeasureFormPage';
 
@@ -13,17 +12,7 @@ export function BodyPage() {
       <Route path="medidas" element={<MeasuresPage />} />
       <Route path="medidas/nova" element={<MeasureFormPage />} />
       <Route path="medidas/:id" element={<MeasureFormPage />} />
-      <Route
-        path="alimentacao"
-        element={
-          <>
-            <BodyHeader />
-            <EmptyState icon={Utensils}>
-              <p>A seção de alimentação chega na próxima etapa.</p>
-            </EmptyState>
-          </>
-        }
-      />
+      <Route path="alimentacao" element={<FoodPage />} />
       <Route path="*" element={<Navigate to="/corpo" replace />} />
     </Routes>
   );

@@ -6,6 +6,7 @@
   --accent-soft: #efe9fc;
   --info-soft: #efe9fc;
   --series-1: #6b3fd4;
+  --series-3: #0f8f7e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -15,6 +16,7 @@
     --accent-soft: #231a3a;
     --info-soft: #231a3a;
     --series-1: #9b7cec;
+    --series-3: #2bbfa8;
   }
 }
 
@@ -24,6 +26,7 @@
   --accent-soft: #231a3a;
   --info-soft: #231a3a;
   --series-1: #9b7cec;
+  --series-3: #2bbfa8;
 }
 
 /* ——— Utilidades ——— */
@@ -700,4 +703,106 @@ a.list-item {
 
 .summary-table th:first-child {
   min-width: 96px;
+}
+
+/* ——— Alimentação ——— */
+
+.day-nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.day-pick {
+  position: relative;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* O seletor de data fica invisível por cima do texto: tocar no dia abre o calendário. */
+.day-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+.kcal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kcal-value {
+  font-size: 1.8rem;
+  font-weight: 750;
+}
+
+.kcal-value small {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.macro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+.macro-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.macro-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.meal + .meal {
+  margin-top: 12px;
+}
+
+.meal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.meal-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.fav-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fav-row .list-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent-strong);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }

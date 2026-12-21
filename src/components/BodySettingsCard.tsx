@@ -3,7 +3,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { MEASURE_FIELDS, MEASURE_GROUP_LABELS, type MeasureGroup } from '../data/measures';
 import { useEditableBodySettings } from '../hooks/data';
 import { parseDecimal } from '../lib/body';
-import type { Sex } from '../types';
+import { ACTIVITY_LEVELS } from '../lib/food';
+import type { ActivityLevel, Sex } from '../types';
 
 const GROUPS: MeasureGroup[] = ['peso', 'tronco', 'bracos', 'pernas', 'dobras'];
 
@@ -37,7 +38,7 @@ export function BodySettingsCard() {
 
   return (
     <section className="card">
-      <h2>Corpo e medidas</h2>
+      <h2>Corpo, medidas e alimentação</h2>
       <div className="form">
         <div className="form-grid">
           <label className="field">
@@ -62,7 +63,27 @@ export function BodySettingsCard() {
             </select>
           </label>
         </div>
-        <p className="muted small">Altura e sexo servem só para as estimativas (% de gordura, IMC).</p>
+        <div className="form-grid">
+          <label className="field">
+            <span>Data de nascimento</span>
+            <input type="date" value={settings.birthDate ?? ''} onChange={(e) => change({ birthDate: e.target.value || undefined })} />
+          </label>
+          <label className="field">
+            <span>Nível de atividade</span>
+            <select value={settings.activity ?? ''} onChange={(e) => change({ activity: (e.target.value || undefined) as ActivityLevel | undefined })}>
+              <option value="">Não informar</option>
+              {ACTIVITY_LEVELS.map((a) => (
+                <option key={a.value} value={a.value}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="muted small">
+          Servem só para as estimativas: altura e sexo para a % de gordura e o IMC; com a data de nascimento e o nível de atividade, também
+          o gasto diário em Alimentação.
+        </p>
 
         <fieldset>
           <legend>Campos da medição</legend>
