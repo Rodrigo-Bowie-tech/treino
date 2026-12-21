@@ -1,6 +1,7 @@
-import { db, exportDoc, importDoc, onLocalChange, type TreinoDB } from '../db';
-import { SyncError, createGist, findGist, getLogin, readGist, writeGist } from './gist';
+import { db, exportBodyDoc, exportDoc, importBodyDoc, importDoc, onLocalChange, type TreinoDB } from '../db';
+import { SyncError, createGist, findGist, getLogin, readGist, writeGist, type GistFiles } from './gist';
 import { docsEqual, emptyDoc, mergeDocs } from './sync';
+import { bodyDocsEqual, emptyBodyDoc, mergeBodyDocs } from './bodySync';
 
 /** Configuração da sincronização deste aparelho (não é sincronizada). */
 export interface SyncConfig {
@@ -71,31 +72,37 @@ export function subscribeSyncStatus(listener: () => void): () => void {
 /* ——— Sincronização ——— */
 
 /**
- * Uma rodada: lê os dados da gist, junta com os do aparelho (o mais recente
- * de cada registro vence), grava o resultado aqui e, se mudou, lá.
+ * Uma rodada: lê os dados da gist (os treinos e, no segundo arquivo, as
+ * medidas e a alimentação), junta com os do aparelho (o mais recente de cada
+ * registro vence), grava o resultado aqui e, numa só gravação, lá só os
+ * arquivos que mudaram.
  */
 export async function syncOnce(target: TreinoDB, config: SyncConfig): Promise<{ changedLocal: number; pushed: boolean; gistId: string }> {
-  const local = await exportDoc(target);
+  const [local, localBody] = await Promise.all([exportDoc(target), exportBodyDoc(target)]);
   let gistId = config.gistId;
-  let { doc: remote, missing } = await readGist(config.token, gistId);
+  let { doc: remote, body: remoteBody, missing } = await readGist(config.token, gistId);
   if (missing) {
     // A gist foi apagada: procura outra do app ou cria uma nova com os dados deste aparelho.
     const found = await findGist(config.token);
     if (found) {
       gistId = found;
-      remote = (await readGist(config.token, gistId)).doc;
+      ({ doc: remote, body: remoteBody } = await readGist(config.token, gistId));
     } else {
-      gistId = await createGist(config.token, local);
+      gistId = await createGist(config.token, local, localBody);
       remote = local;
+      remoteBody = localBody;
     }
   }
   const merged = mergeDocs(local, remote ?? emptyDoc());
-  const changedLocal = await importDoc(target, merged);
-  let pushed = false;
-  if (!remote || !docsEqual(merged, remote)) {
-    await writeGist(config.token, gistId, merged);
-    pushed = true;
-  }
+  const mergedBody = mergeBodyDocs(localBody, remoteBody ?? emptyBodyDoc());
+  const changedLocal = (await importDoc(target, merged)) + (await importBodyDoc(target, mergedBody));
+  const toWrite: GistFiles = {};
+  if (!remote || !docsEqual(merged, remote)) toWrite.doc = merged;
+  // O segundo arquivo só é criado quando houver algo para guardar nele.
+  const bodyHasData = mergedBody.bodySettings.length + mergedBody.measures.length + mergedBody.foodEntries.length + mergedBody.foodFavorites.length > 0;
+  if (remoteBody ? !bodyDocsEqual(mergedBody, remoteBody) : bodyHasData) toWrite.body = mergedBody;
+  const pushed = !!(toWrite.doc || toWrite.body);
+  if (pushed) await writeGist(config.token, gistId, toWrite);
   return { changedLocal, pushed, gistId };
 }
 

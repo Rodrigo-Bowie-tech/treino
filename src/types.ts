@@ -206,3 +206,105 @@ export interface Plan {
   items: PlanItem[];
   totalSec: number;
 }
+
+/* ——— Corpo: medidas e alimentação ——— */
+
+export type Sex = 'masculino' | 'feminino';
+
+/** Nível de atividade, para estimar o gasto diário (Mifflin-St Jeor × fator). */
+export type ActivityLevel = 'sedentario' | 'leve' | 'moderado' | 'alto' | 'muito-alto';
+
+/** Campo de medida criado pela pessoa (ex.: "Cintura alta", cm). */
+export interface CustomMeasureField {
+  /** Chave usada nas medições: "custom:<uuid>". */
+  id: string;
+  name: string;
+  unit: string;
+}
+
+/** Metas diárias de alimentação (digitadas pela pessoa). */
+export interface FoodGoals {
+  kcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+  fiberG?: number;
+}
+
+/**
+ * Ajustes do corpo e da alimentação de um perfil (o id é o do perfil).
+ * Ficam no arquivo treino-corpo.json da gist, separados dos ajustes do treino,
+ * para que um aparelho com a versão antiga do app não os apague.
+ */
+export interface BodySettings {
+  id: string;
+  heightCm?: number;
+  /** Só para as fórmulas de estimativa. */
+  sex?: Sex;
+  /** AAAA-MM-DD (a idade entra na estimativa do gasto diário). */
+  birthDate?: string;
+  activity?: ActivityLevel;
+  /** Campos de medida escondidos na tela "Nova medição" (os demais aparecem). */
+  hiddenFields?: string[];
+  /** Mostra o grupo "Dobras cutâneas" (adipômetro). */
+  skinfolds?: boolean;
+  customFields?: CustomMeasureField[];
+  goals?: FoodGoals;
+  updatedAt: number;
+  deleted?: boolean;
+}
+
+/** Uma medição: os valores do dia (só os campos preenchidos). */
+export interface MeasureRecord {
+  id: string;
+  profileId: string;
+  /** AAAA-MM-DD no fuso do aparelho. */
+  date: string;
+  /** Valor de cada campo (kg, cm ou mm, conforme o campo). */
+  values: Record<string, number>;
+  notes?: string;
+  updatedAt: number;
+  deleted?: boolean;
+}
+
+export type Meal = 'cafe' | 'almoco' | 'lanche' | 'jantar' | 'ceia' | 'outro';
+
+export type FoodUnit = 'g' | 'ml' | 'unidade' | 'fatia' | 'colher' | 'xicara';
+
+/** Origem de um item da alimentação. */
+export type FoodSource = 'manual' | 'tabela' | 'favorito' | 'repetido';
+
+/** Valores nutricionais de um item (total da quantidade). */
+export interface Nutrients {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG?: number;
+}
+
+/** Um item comido num dia e numa refeição. */
+export interface FoodEntry extends Nutrients {
+  id: string;
+  profileId: string;
+  /** AAAA-MM-DD no fuso do aparelho. */
+  date: string;
+  meal: Meal;
+  name: string;
+  quantity: number;
+  unit: FoodUnit;
+  source: FoodSource;
+  updatedAt: number;
+  deleted?: boolean;
+}
+
+/** Item salvo para registrar de novo com um toque. */
+export interface FoodFavorite extends Nutrients {
+  id: string;
+  profileId: string;
+  name: string;
+  quantity: number;
+  unit: FoodUnit;
+  updatedAt: number;
+  deleted?: boolean;
+}
